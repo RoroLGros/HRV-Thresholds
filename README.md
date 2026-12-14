@@ -2,6 +2,8 @@
 
 Application web gratuite pour **estimer ses seuils d'entraînement (HRVT1 et HRVT2)** à partir de la variabilité de la fréquence cardiaque (VFC), avec une simple ceinture **Polar H10**, sans CPET ni prise de lactate.
 
+🌐 **Application en ligne : https://rorolgros.github.io/HRV-Thresholds/**
+
 > ⚠️ Estimation à des fins de bien-être et d'entraînement. Ne remplace pas un avis médical.
 
 ## Pourquoi ?
@@ -60,7 +62,7 @@ data/         TES fichiers personnels — jamais publiés (ignorés par Git)
 - [~] **Étape 3** — Enregistrement Polar H10 + test guidé + α1 en direct
   - [x] 3a : enregistrement libre (stabilisation 8 s, battements perdus détectés, écran gardé allumé, sauvegarde auto sur l'appareil), α1 en direct optionnel, Historique (analyser / télécharger RR / supprimer)
   - [ ] 3b : test guidé (questionnaire, Q-AAP+, protocoles, consignes vocales)
-  - [ ] Mise en ligne gratuite (GitHub Pages) pour l'iPhone (Bluefy)
+  - [x] Mise en ligne gratuite (GitHub Pages), publiée automatiquement si les tests passent
 - [ ] **Étape 4** — Comparaison avec le CPET (COSMED)
 - [ ] **Étape 5** — Validation avec des participants
 

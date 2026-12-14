@@ -53,11 +53,27 @@ data/         TES fichiers personnels — jamais publiés (ignorés par Git)
 ## Avancement
 
 - [x] **Étape 0** — Squelette du projet : React + TypeScript + Vite, PWA installable, FR/EN, tests
-- [ ] **Étape 1** — Cœur d'analyse : correction d'artefacts, DFA-α1, détection des seuils
+- [x] **Étape 1** — Cœur d'analyse : correction d'artefacts, lissage λ=500, DFA-α1 (fenêtre 2 min / 5 s, boîtes 4–16), détection HRVT1/HRVT2 + indicateur de connexion H10
+  - [ ] À venir : algorithme Lipponen-Tarvainen complet, vérification croisée avec FatMaxxer et NeuroKit2
 - [ ] **Étape 2** — Écran Analyse (import de fichier → rapport)
 - [ ] **Étape 3** — Enregistrement Polar H10 + test guidé + α1 en direct
 - [ ] **Étape 4** — Comparaison avec le CPET (COSMED)
 - [ ] **Étape 5** — Validation avec des participants
+
+## Méthode d'analyse (étape 1)
+
+| Étape | Réglage | Source |
+|---|---|---|
+| Artefacts | battements manqués scindés, battements en trop fusionnés, aberrants retirés (tolérance 25 % < 80 bpm, 5 % > 95 bpm) | FatMaxxer « Auto » |
+| Lissage | smoothness priors, λ = 500 | Tarvainen 2002, Kubios |
+| DFA-α1 | boîtes de 4 à 16 battements | Rogers 2021 |
+| Fenêtres | 120 s, recalculées toutes les 5 s, horodatées au centre | Rogers 2021, Fleitas-Paniagua 2023 |
+| Seuils | régression α1 vs FC sur la partie descendante ; HRVT1 = 0,75, HRVT2 = 0,50 | Rogers 2021 |
+| Exclusion | fenêtres > 5 % d'artefacts | Schaffarczyk 2022 |
+
+**Note :** avec de petites boîtes (4–16), un bruit blanc donne α1 ≈ 0,58 et non 0,5 (biais connu de la DFA). Kubios a le même biais, donc les seuils publiés restent comparables.
+
+Voir aussi [docs/decisions.md](docs/decisions.md) pour les décisions issues de la littérature.
 
 ## Références
 

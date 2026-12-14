@@ -8,5 +8,19 @@
   "analyse.intro": "Bientôt : importe un fichier d'intervalles RR pour calculer tes seuils HRVT1 et HRVT2.",
   "history.intro": "Bientôt : retrouve tes tests précédents et suis ta progression.",
   "disclaimer": "Estimation de seuils d'entraînement à des fins de bien-être. Ne remplace pas un avis médical.",
-  "lang.switch": "English"
+  "lang.switch": "English",
+  "ble.connect": "Connecter",
+  "ble.disconnect": "Déconnecter",
+  "ble.disconnected": "Ceinture non connectée",
+  "ble.connecting": "Connexion…",
+  "ble.reconnecting": "Connexion perdue, reconnexion…",
+  "ble.lost": "Connexion perdue",
+  "ble.connected": "Ceinture connectée",
+  "ble.noData": "Connectée, mais aucune donnée reçue",
+  "ble.noContact": "Mauvais contact avec la peau",
+  "ble.contactHelp": "Humidifie les électrodes et ajuste la sangle sous les pectoraux. Si le signal reste mauvais, retourne le boîtier (logo Polar à l'envers).",
+  "ble.battery": "batterie",
+  "ble.unsupported": "Bluetooth non disponible dans ce navigateur",
+  "ble.unsupportedHelp": "Utilise Chrome ou Edge (Android, Mac, Windows), ou l'app Bluefy sur iPhone. Brave désactive le Bluetooth web par défaut : utilise plutôt Chrome.",
+  "ble.howTo": "Porte la ceinture (électrodes humides), clique « Connecter », puis choisis « Polar H10 » suivi du numéro inscrit sur ton boîtier dans la liste du navigateur."
 }

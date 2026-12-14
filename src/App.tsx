@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ConnectionBadge } from './ui/ConnectionBadge'
 import { LangContext, loadLang, saveLang, translate, type Lang, type MessageKey } from './i18n'
 
 type Screen = 'test' | 'analyse' | 'history'
@@ -30,6 +31,8 @@ export default function App() {
         <button className="link" onClick={toggleLang}>{t('lang.switch')}</button>
       </header>
       <p className="tagline">{t('app.tagline')}</p>
+
+      <ConnectionBadge />
 
       <nav>
         {screens.map((s) => (

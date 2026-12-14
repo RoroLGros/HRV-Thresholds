@@ -8,5 +8,19 @@
   "analyse.intro": "Coming soon: import an RR interval file to compute your HRVT1 and HRVT2 thresholds.",
   "history.intro": "Coming soon: see your previous tests and track your progress.",
   "disclaimer": "Training threshold estimate for wellness purposes. Not a substitute for medical advice.",
-  "lang.switch": "Français"
+  "lang.switch": "Français",
+  "ble.connect": "Connect",
+  "ble.disconnect": "Disconnect",
+  "ble.disconnected": "Strap not connected",
+  "ble.connecting": "Connecting…",
+  "ble.reconnecting": "Connection lost, reconnecting…",
+  "ble.lost": "Connection lost",
+  "ble.connected": "Strap connected",
+  "ble.noData": "Connected, but no data received",
+  "ble.noContact": "Poor skin contact",
+  "ble.contactHelp": "Moisten the electrodes and tighten the strap just below the chest muscles. If the signal stays poor, flip the sensor upside down (Polar logo inverted).",
+  "ble.battery": "battery",
+  "ble.unsupported": "Bluetooth not available in this browser",
+  "ble.unsupportedHelp": "Use Chrome or Edge (Android, Mac, Windows), or the Bluefy app on iPhone. Brave disables Web Bluetooth by default: use Chrome instead.",
+  "ble.howTo": "Wear the strap (moist electrodes), click “Connect”, then pick “Polar H10” followed by the number printed on your sensor in the browser's list."
 }

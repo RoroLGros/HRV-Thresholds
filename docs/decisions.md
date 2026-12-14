@@ -1,0 +1,48 @@
+# Décisions et feuille de route
+
+Ce fichier garde la trace des décisions prises à partir des revues de littérature
+(revue Claude et audit Gemini du 2026-12-14). Seuls les points **vérifiés ou bien établis** sont retenus, pour savoir **pourquoi** l'app fait ce qu'elle fait.
+
+## Déjà fait / vérifié
+
+- Intervalles RR du Bluetooth en 1/1024 s convertis en ms (`src/ble/heartRate.ts`).
+- DFA d'ordre 1 (droite dans chaque boîte), jamais d'ordre 2 (qui gonfle α1 d'environ +0,12).
+- Notre DFA + lissage λ=500 **reproduit FatMaxxer à 11 décimales** (vecteur de référence Watchletic, test automatique).
+- Biais de la DFA avec de petites boîtes : bruit blanc ≈ 0,58 (confirmé par la simulation de l'audit Gemini : 0,586).
+
+## Étape 3 — Enregistrement (à faire)
+
+- Ignorer les ~8 premières secondes après la connexion (contact de la ceinture qui se stabilise). *(CardioTrace)*
+- Détection des battements perdus tolérante aux « rafales » Bluetooth : comparer RR cumulés et temps réel sur 10–30 s, pas paquet par paquet. *(CardioTrace)*
+- La liste Bluetooth n'affiche que les ceintures Polar H10/H9 (montres et capteurs optiques non validés pour α1). ✅ fait
+- Alerte « zone 2 » en direct : seulement après **2 fenêtres consécutives** sous 0,75 (un seul battement ectopique fait un faux creux).
+- Écran allumé obligatoire (Wake Lock).
+
+## Correction des artefacts (à améliorer)
+
+- Porter l'algorithme Lipponen-Tarvainen (méthode « automatique » de Kubios) depuis **CardioTrace** (licence MIT, port ligne à ligne de NeuroKit2). Garder la mention de licence MIT.
+
+## Résultats et vocabulaire
+
+- La **FC est le résultat principal**. Vitesse/puissance issues d'une rampe surestiment l'effort tenable en continu (délai de réponse, « MRT ») → l'afficher avec une note.
+- Ne **jamais** appeler HRVT1 « FatMax » ni « zone de combustion des graisses » (pas interchangeables, 3 méta-analyses).
+- Couleurs rouge/orange/vert = **qualité du signal uniquement**, jamais « santé du cœur ».
+- Expliquer l'incertitude : même deux physiologistes lisant le même CPET diffèrent de ~5–10 bpm.
+
+## Questionnaire et sécurité
+
+- **PAR-Q+ / Q-AAP+ (version française) : ne pas recopier les questions dans l'app** sans permission écrite (conditions de eparmedx.com). À la place : lien vers le PDF officiel + case « J'ai rempli le Q-AAP+ et n'ai répondu NON à aucune… / ai consulté un professionnel ». Demande de permission possible : eparmedx@gmail.com.
+- Ajouter les **agonistes GLP-1** (Ozempic, etc.) à la liste des médicaments.
+- Liste « ARRÊTE le test si » : douleur thoracique, étourdissement, perte de coordination, confusion, pâleur/sueurs froides, essoufflement anormal, sifflements, crampes, envie d'arrêter. Préciser que la ceinture ne détecte ni la pression artérielle ni l'ischémie.
+
+## Validation (étape 5)
+
+- Tests avec d'autres personnes (même des étudiants, même pilote) = **approbation du comité d'éthique (CÉR)** nécessaire (EPTC 2). Le prévoir tôt.
+- Viser **≥ 45–55 participants** (≈ 40 courbes analysables) pour des limites d'agrément précises.
+- **Deux évaluateurs CPET indépendants, à l'aveugle** + rapporter leur accord entre eux.
+- Pré-enregistrer l'analyse et rapporter le taux de « seuil non déterminable » (ne pas retirer les courbes ratées en silence).
+- Jeu de données public pour tester avant : enregistrements RR double H10 du dépôt CardioTrace.
+
+## Plus tard
+
+- Fréquence respiratoire dérivée de l'ECG/RR (EDR) comme 2e méthode, surtout pour HRVT2 (Rogers 2023).

@@ -244,3 +244,32 @@ button.big { width: 100%; padding: 1rem; font-size: 1.15rem; }
 .history li + li { margin-top: 0.6rem; }
 .history li > div:first-child { display: flex; flex-direction: column; }
 .history small { color: var(--muted); }
+
+/* ---------- Guided test ---------- */
+.choose { display: flex; flex-direction: column; gap: 0.75rem; }
+.choose > * + * { margin-top: 0; }
+button.card { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; text-align: left; padding: 1rem; }
+button.card strong { font-size: 1.15rem; }
+button.card span { color: var(--muted); font-size: 0.9rem; }
+button.link.back { align-self: flex-start; }
+.steps { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; font-size: 0.85rem; color: var(--muted); }
+.steps li[aria-current='step'] { color: var(--accent); font-weight: 600; }
+.form { display: flex; flex-direction: column; gap: 0.8rem; }
+.form p { margin: 0; }
+.form fieldset { border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; gap: 0.5rem; }
+.field { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; }
+.field input, .field select { font: inherit; padding: 0.55rem; border: 1px solid var(--border); border-radius: 10px; background: transparent; color: inherit; }
+.field input[aria-invalid='true'] { border-color: #e03131; }
+.choice { display: flex; align-items: flex-start; gap: 0.6rem; }
+.choice input, .switch input { flex-shrink: 0; margin-top: 0.2rem; accent-color: var(--accent); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; align-items: end; }
+.tips { margin: 0; padding-left: 1.2rem; color: var(--muted); font-size: 0.9rem; }
+.symptoms { border: 1px solid #e03131; border-radius: 12px; padding: 0.6rem 0.75rem; }
+.symptoms summary { font-weight: 600; }
+.symptoms p { margin: 0.4rem 0 0; }
+.run .stage-name { text-align: center; color: var(--muted); margin-bottom: 0; }
+.run .target { font-size: 2.8rem; font-weight: 700; text-align: center; line-height: 1.15; margin: 0.2rem 0 0; font-variant-numeric: tabular-nums; }
+.run .pace { text-align: center; font-size: 1.3rem; margin: 0; font-variant-numeric: tabular-nums; }
+.run .hint { text-align: center; }
+.grid2 > * { min-width: 0; }
+.field input, .field select { width: 100%; box-sizing: border-box; min-height: 2.6rem; }

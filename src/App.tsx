@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { AnalyseScreen } from './ui/AnalyseScreen'
 import { ConnectionBadge } from './ui/ConnectionBadge'
 import { HistoryScreen } from './ui/HistoryScreen'
-import { RecordScreen } from './ui/RecordScreen'
+import { TestScreen } from './ui/TestScreen'
 import type { Session } from './record/storage'
 import { LangContext, loadLang, saveLang, translate, type Lang, type MessageKey } from './i18n'
 
@@ -31,7 +31,6 @@ export default function App() {
     document.documentElement.lang = next
   }
 
-
   return (
     <LangContext.Provider value={lang}>
       <header>
@@ -51,7 +50,10 @@ export default function App() {
       </nav>
 
       <main>
-        {screen === 'test' && <RecordScreen onAnalyse={openInAnalyse} />}
+        {/* Kept mounted (only hidden) so a recording continues while another tab is open. */}
+        <div hidden={screen !== 'test'}>
+          <TestScreen onAnalyse={openInAnalyse} />
+        </div>
         {screen === 'analyse' && <AnalyseScreen key={toAnalyse?.id ?? 'none'} session={toAnalyse} />}
         {screen === 'history' && <HistoryScreen onAnalyse={openInAnalyse} />}
       </main>

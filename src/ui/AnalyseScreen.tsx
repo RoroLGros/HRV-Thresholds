@@ -6,14 +6,18 @@ import { analyseBeats, analyseRR, findThresholds, HRVT1_ALPHA, HRVT2_ALPHA, WARN
 import { syntheticRamp } from '../core/demo'
 import { parseRRText, RRParseError } from '../import/rrFile'
 import { missedBeatTimes, timeBeats } from '../record/timing'
-import type { Session } from '../record/storage'
+import type { Session, TestInfo } from '../record/storage'
+import { stageAt } from '../protocol/protocol'
 import { LangContext, useT, type MessageKey } from '../i18n'
 import { Alpha1Chart, type ChartPoint } from './charts/Alpha1Chart'
+import { useUnits } from './format'
 
 interface Loaded {
   name: string
   simulated: boolean
   analysis: Analysis
+  /** Guided test settings, if the recording comes from one. */
+  test?: TestInfo
 }
 
 const formatTime = (s: number) => {
@@ -42,8 +46,9 @@ export function AnalyseScreen({ session }: { session?: Session | null }) {
   const [loaded, setLoaded] = useState<Loaded | null>(() => {
     if (!session) return null
     const { beats, gaps } = timeBeats(session.packets)
-    return { name: session.name, simulated: false, analysis: analyseBeats(beats, {}, missedBeatTimes(gaps)) }
+    return { name: session.name, simulated: false, analysis: analyseBeats(beats, {}, missedBeatTimes(gaps)), test: session.test }
   })
+  const units = useUnits()
   const [error, setError] = useState<MessageKey | null>(null)
   const [bounds, setBounds] = useState<{ startT: number; endT: number } | null>(null)
 
@@ -85,6 +90,15 @@ export function AnalyseScreen({ session }: { session?: Session | null }) {
   const hrPoints: ChartPoint[] = valid.map((w) => ({ x: w.hr, y: w.alpha1, inFit: inFit(w.t), tooltip: tooltip(w) }))
   const timePoints: ChartPoint[] = valid.map((w) => ({ x: w.t, y: w.alpha1, inFit: inFit(w.t), tooltip: tooltip(w) }))
 
+  // Speed / power of the ramp at the moment of a threshold (guided tests only).
+  const rampAt = (tt: number) => {
+    if (!loaded?.test) return null
+    const st = stageAt(loaded.test.protocol, tt)
+    return st.phase === 'ramp' ? units.target(st.target) : null
+  }
+  const cautions = loaded?.test?.cautions ?? []
+  const blocked = cautions.includes('rhythm')
+
   const segHr = th?.segment ? valid.filter((w) => inFit(w.t)).map((w) => w.hr) : []
   const tMin = valid[0]?.t ?? 0
   const tMax = valid[valid.length - 1]?.t ?? 0
@@ -116,12 +130,20 @@ export function AnalyseScreen({ session }: { session?: Session | null }) {
             <button onClick={() => setLoaded(null)}>{t('analyse.other')}</button>
           </div>
           {loaded.simulated && <p className="note">ℹ️ {t('analyse.simulatedNote')}</p>}
+          {cautions.includes('notValidated') && <p className="note">⚠️ {t('caution.notValidated')}</p>}
+          {cautions.includes('fatigue') && <p className="note">⚠️ {t('caution.fatigue')}</p>}
+
+          {blocked ? (
+            <p className="note">⛔ {t('caution.rhythm')}</p>
+          ) : (
+          <>
 
           <section className="results" aria-label={t('analyse.results')}>
             <div className="tile">
               <span className="tile-label">HRVT1 · α1 = {nf(2).format(HRVT1_ALPHA)}</span>
               <span className="tile-value">{th.hrvt1 ? `${Math.round(th.hrvt1.hr)} bpm` : '—'}</span>
               {th.hrvt1 && <small>{t('analyse.at')} {formatTime(th.hrvt1.t)} · {t('analyse.provisional')}</small>}
+              {th.hrvt1 && rampAt(th.hrvt1.t) && <small>{t('analyse.ramp')} ≈ {rampAt(th.hrvt1.t)}</small>}
             </div>
             <div className="tile">
               <span className="tile-label">HRVT2 · α1 = {nf(2).format(HRVT2_ALPHA)}</span>
@@ -129,8 +151,10 @@ export function AnalyseScreen({ session }: { session?: Session | null }) {
                 {th.hrvt2 ? `${th.flags.includes('hrvt2_extrapolated') ? '≈ ' : ''}${Math.round(th.hrvt2.hr)} bpm` : '—'}
               </span>
               {th.hrvt2 && <small>{t('analyse.at')} {formatTime(th.hrvt2.t)}</small>}
+              {th.hrvt2 && rampAt(th.hrvt2.t) && <small>{t('analyse.ramp')} ≈ {rampAt(th.hrvt2.t)}</small>}
             </div>
           </section>
+          {loaded.test && (th.hrvt1 || th.hrvt2) && <p className="hint">{t('analyse.rampNote')}</p>}
 
           {th.fitHr && (
             <p className="fit-info">
@@ -231,6 +255,8 @@ export function AnalyseScreen({ session }: { session?: Session | null }) {
                 </table>
               </details>
             </>
+          )}
+          </>
           )}
         </>
       )}

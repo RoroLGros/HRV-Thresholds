@@ -59,9 +59,9 @@ data/         TES fichiers personnels — jamais publiés (ignorés par Git)
   - [x] Correction d'artefacts Lipponen-Tarvainen (comme Kubios « automatique »), détections identiques à NeuroKit2 ; DFA-α1 identique à FatMaxxer
 - [x] **Étape 2** — Écran Analyse : import d'un fichier RR (.txt/.csv, ms ou s), exemple simulé, HRVT1/HRVT2, graphiques α1 vs FC et α1 vs temps, segment ajustable, tableau des données, avertissements
   - [ ] À venir : import .FIT, export du rapport (PDF)
-- [~] **Étape 3** — Enregistrement Polar H10 + test guidé + α1 en direct
+- [x] **Étape 3** — Enregistrement Polar H10 + test guidé + α1 en direct
   - [x] 3a : enregistrement libre (stabilisation 8 s, battements perdus détectés, écran gardé allumé, sauvegarde auto sur l'appareil), α1 en direct optionnel, Historique (analyser / télécharger RR / supprimer)
-  - [ ] 3b : test guidé (questionnaire, Q-AAP+, protocoles, consignes vocales)
+  - [x] 3b : test guidé — profil (5 km/10 km, FTP), lien Q-AAP+ + attestation, questions santé (rythme, médicaments dont GLP-1, grossesse), « forme du jour », protocole suggéré modifiable (tapis, extérieur, vélo, marche ; paliers ≤ 2 min ; sous-maximal par défaut), consignes à l'écran, vocales et vibration, liste de symptômes + arrêt, vitesse/puissance de la rampe aux seuils dans l'analyse
   - [x] Mise en ligne gratuite (GitHub Pages), publiée automatiquement si les tests passent
 - [ ] **Étape 4** — Comparaison avec le CPET (COSMED)
 - [ ] **Étape 5** — Validation avec des participants

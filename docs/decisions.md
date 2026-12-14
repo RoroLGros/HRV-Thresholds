@@ -50,3 +50,12 @@ Ce fichier garde la trace des décisions prises à partir des revues de littéra
 ## Plus tard
 
 - Fréquence respiratoire dérivée de l'ECG/RR (EDR) comme 2e méthode, surtout pour HRVT2 (Rogers 2023).
+
+## Test guidé (étape 3b)
+
+- Protocoles A–D de la revue de littérature : tapis (pente 1 %, paliers 1 min), extérieur (paliers 2 min, +0,6–0,8 km/h), vélo (départ 48 % FTP, +4 % FTP/min, 5–20 W/min ; sans FTP : W/kg selon niveau × poids), marche (+1 % de pente/min jusqu'à 12 %, puis +0,3 km/h). ✅ fait
+- Les ancres (5 km × 0,92, 10 km × 0,97, FTP) sont des **valeurs par défaut non validées** : affichées comme suggestions modifiables. Paliers limités à **2 min** (Tanner 2024).
+- Test **sous-maximal par défaut** (arrêt ≈ 15/20) ; complet ≈ 17/20, jamais jusqu'à l'épuisement.
+- Rythme irrégulier / stimulateur / greffe → enregistrement possible, **seuils non calculés**. Médicaments (bêtabloquants, GLP-1…), maladie cardiaque, diabète, hypertension, grossesse, âge < 18 ou > 70 → « non validé pour toi ». Maladie cette semaine → test bloqué. Effort récent → avertissement (HRVT1 ≈ 10 bpm plus bas).
+- Pas d'arrêt automatique basé sur α1 : aucune règle d'arrêt n'a été validée.
+- Vitesse/puissance aux seuils = celle de la rampe à ce moment, avec la note qu'elle surestime l'effort tenable.

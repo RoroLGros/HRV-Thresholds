@@ -1,0 +1,526 @@
+// Guided incremental test: profile → health screening → "are you fresh?" →
+// suggested protocol (editable) → run with on-screen, voice and vibration cues.
+
+import { useContext, useEffect, useRef, useState } from 'react'
+import {
+  expectedRampSec,
+  formatDuration,
+  paceOf,
+  parseDuration,
+  sanitize,
+  stageAt,
+  suggestProtocol,
+  type Level,
+  type Modality,
+  type Profile,
+  type Protocol,
+  type Target,
+} from '../protocol/protocol'
+import { assess, emptyHealth, emptyReadiness, type HealthAnswers, type Readiness } from '../protocol/screening'
+import { buzz, say, setVoice, unlockVoice } from '../record/cues'
+import { useRecording } from '../record/useRecording'
+import { isWakeLockSupported } from '../record/wakeLock'
+import type { Session, TestInfo } from '../record/storage'
+import { LangContext, useT, type Lang, type MessageKey } from '../i18n'
+import { DoneView, LiveBox, LiveSwitch, Stats } from './recordParts'
+import { formatTime, LIVE_PREF, useUnits } from './format'
+
+const PROFILE_KEY = 'hrv-seuils.profile'
+const VOICE_KEY = 'hrv-seuils.voice'
+const QAAP_URL: Record<Lang, string> = {
+  fr: 'https://eparmedx.com/wp-content/uploads/2024/01/QAAP-Plus-Jan-2024-1.pdf',
+  en: 'https://eparmedx.com/',
+}
+
+interface ProfileForm {
+  modality: Modality
+  birthYear: string
+  weight: string
+  t5k: string
+  t10k: string
+  ftp: string
+  level: Level | ''
+}
+
+const emptyForm: ProfileForm = { modality: 'treadmill', birthYear: '', weight: '', t5k: '', t10k: '', ftp: '', level: '' }
+
+function loadForm(): ProfileForm {
+  try {
+    return { ...emptyForm, ...JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}') }
+  } catch {
+    return emptyForm
+  }
+}
+
+const num = (s: string) => {
+  const v = Number(s.replace(',', '.'))
+  return s.trim() && Number.isFinite(v) && v > 0 ? v : undefined
+}
+
+function toProfile(f: ProfileForm): Profile {
+  return {
+    modality: f.modality,
+    birthYear: num(f.birthYear),
+    weightKg: num(f.weight),
+    time5k: parseDuration(f.t5k),
+    time10k: parseDuration(f.t10k),
+    ftp: num(f.ftp),
+    level: f.level || undefined,
+  }
+}
+
+const MODALITIES: Modality[] = ['treadmill', 'outdoor', 'bike', 'walk']
+const LEVELS: Level[] = ['untrained', 'recreational', 'trained']
+
+type Step = 'profile' | 'health' | 'ready' | 'protocol' | 'run'
+
+export function GuidedTest({ onAnalyse, onBack }: { onAnalyse: (s: Session) => void; onBack: () => void }) {
+  const t = useT()
+  const [step, setStep] = useState<Step>('profile')
+  const [form, setForm] = useState<ProfileForm>(loadForm)
+  const [health, setHealth] = useState<HealthAnswers>(emptyHealth)
+  const [ready, setReady] = useState<Readiness>(emptyReadiness)
+  const [protocol, setProtocol] = useState<Protocol | null>(null)
+  const [mode, setMode] = useState<TestInfo['mode']>('submax')
+  const [showLive, setShowLive] = useState(() => localStorage.getItem(LIVE_PREF) === '1')
+  const [voice, setVoiceState] = useState(() => localStorage.getItem(VOICE_KEY) !== '0')
+  const lang = useContext(LangContext)
+  const r = useRecording(showLive)
+
+  const profile = toProfile(form)
+  const [year] = useState(() => new Date().getFullYear())
+  const age = profile.birthYear ? year - profile.birthYear : undefined
+  const { blockers, cautions } = assess(health, ready, age)
+
+  function toProtocol() {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(form))
+    setProtocol(suggestProtocol(profile))
+    setStep('protocol')
+  }
+
+  // Started from the tap on "Start": iPhone only allows speech that begins with a tap.
+  function startTest() {
+    if (!protocol) return
+    setVoice(voice)
+    unlockVoice(lang === 'fr' ? 'fr-CA' : 'en-CA')
+    r.start(t('guided.sessionName'), { protocol: sanitize(protocol), mode, cautions })
+    setStep('run')
+  }
+
+  if (step === 'run' && r.session?.test && r.phase !== 'idle') {
+    return (
+      <GuidedRun
+        r={r}
+        info={r.session.test}
+        showLive={showLive}
+        setShowLive={setShowLive}
+        voice={voice}
+        setVoiceState={setVoiceState}
+        onAnalyse={onAnalyse}
+        onNew={() => {
+          r.setPhase('idle')
+          setStep('protocol')
+        }}
+      />
+    )
+  }
+
+  return (
+    <div className="record guided">
+      <button className="link back" onClick={() => (step === 'profile' ? onBack() : setStep(step === 'protocol' ? 'ready' : step === 'ready' ? 'health' : 'profile'))}>
+        ← {t('test.back')}
+      </button>
+      <ol className="steps" aria-label={t('test.guided')}>
+        {(['profile', 'health', 'ready', 'protocol'] as const).map((s, i) => (
+          <li key={s} aria-current={s === step ? 'step' : undefined}>
+            {i + 1}. {t(`guided.step.${s}` as MessageKey)}
+          </li>
+        ))}
+      </ol>
+
+      {step === 'profile' && <ProfileStep form={form} setForm={setForm} onNext={() => setStep('health')} />}
+      {step === 'health' && <HealthStep health={health} setHealth={setHealth} onNext={() => setStep('ready')} />}
+      {step === 'ready' && <ReadyStep ready={ready} setReady={setReady} onNext={toProtocol} />}
+      {step === 'protocol' && (
+        <ProtocolStep
+          profile={profile}
+          protocol={protocol}
+          setProtocol={setProtocol}
+          mode={mode}
+          setMode={setMode}
+          blockers={blockers}
+          cautions={cautions}
+          connected={r.connected}
+          onStart={startTest}
+          onEditProfile={() => setStep('profile')}
+        />
+      )}
+    </div>
+  )
+}
+
+// ── Step 1: profile ─────────────────────────────────────────────
+
+function ProfileStep({ form, setForm, onNext }: { form: ProfileForm; setForm: (f: ProfileForm) => void; onNext: () => void }) {
+  const t = useT()
+  const set = (k: keyof ProfileForm) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
+  const runner = form.modality === 'treadmill' || form.modality === 'outdoor'
+  const p = toProfile(form)
+  const badTime = (s: string) => s.trim() !== '' && parseDuration(s) === undefined
+  const missing =
+    (runner && !p.time5k && !p.time10k) || (form.modality === 'bike' && !p.ftp && (!p.weightKg || !p.level))
+
+  return (
+    <section className="form">
+      <p className="hint">{t('guided.profileIntro')}</p>
+      <fieldset>
+        <legend>{t('guided.modality')}</legend>
+        {MODALITIES.map((m) => (
+          <label key={m} className="choice">
+            <input type="radio" name="modality" checked={form.modality === m} onChange={() => setForm({ ...form, modality: m })} />
+            {t(`modality.${m}` as MessageKey)}
+          </label>
+        ))}
+      </fieldset>
+
+      <label className="field">
+        {t('guided.birthYear')}
+        <input inputMode="numeric" placeholder="1998" value={form.birthYear} onChange={set('birthYear')} />
+      </label>
+
+      {runner && (
+        <>
+          <label className="field">
+            {t('guided.time5k')}
+            <input inputMode="numeric" placeholder="25:00" value={form.t5k} onChange={set('t5k')} aria-invalid={badTime(form.t5k)} />
+          </label>
+          <label className="field">
+            {t('guided.time10k')}
+            <input inputMode="numeric" placeholder="52:30" value={form.t10k} onChange={set('t10k')} aria-invalid={badTime(form.t10k)} />
+          </label>
+          <small className="hint">{t('guided.timeHint')}</small>
+        </>
+      )}
+
+      {form.modality === 'bike' && (
+        <>
+          <label className="field">
+            {t('guided.ftp')}
+            <input inputMode="numeric" placeholder="220" value={form.ftp} onChange={set('ftp')} />
+          </label>
+          {!p.ftp && (
+            <>
+              <small className="hint">{t('guided.noFtp')}</small>
+              <label className="field">
+                {t('guided.weight')}
+                <input inputMode="decimal" placeholder="70" value={form.weight} onChange={set('weight')} />
+              </label>
+              <label className="field">
+                {t('guided.level')}
+                <select value={form.level} onChange={set('level')}>
+                  <option value="">—</option>
+                  {LEVELS.map((l) => (
+                    <option key={l} value={l}>{t(`level.${l}` as MessageKey)}</option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+        </>
+      )}
+
+      {form.modality === 'walk' && <small className="hint">{t('guided.walkHint')}</small>}
+      {missing && runner && <p className="note">{t('guided.needTime')}</p>}
+
+      <button className="primary big" disabled={missing} onClick={onNext}>{t('guided.next')}</button>
+      <small className="hint">{t('guided.profilePrivate')}</small>
+    </section>
+  )
+}
+
+// ── Step 2: health ──────────────────────────────────────────────
+
+function Check({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: MessageKey }) {
+  const t = useT()
+  return (
+    <label className="switch">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>{t(label)}</span>
+    </label>
+  )
+}
+
+function HealthStep({ health, setHealth, onNext }: { health: HealthAnswers; setHealth: (h: HealthAnswers) => void; onNext: () => void }) {
+  const t = useT()
+  const lang = useContext(LangContext)
+  const set = (k: keyof HealthAnswers) => (v: boolean) => setHealth({ ...health, [k]: v })
+  return (
+    <section className="form">
+      <p>
+        {t('health.qaapIntro')}{' '}
+        <a href={QAAP_URL[lang]} target="_blank" rel="noreferrer">{t('health.qaapLink')}</a>
+      </p>
+      <Check checked={health.attested} onChange={set('attested')} label="health.attest" />
+      <p className="hint">{t('health.applies')}</p>
+      <Check checked={health.rhythm} onChange={set('rhythm')} label="health.rhythm" />
+      <Check checked={health.drugs} onChange={set('drugs')} label="health.drugs" />
+      <Check checked={health.condition} onChange={set('condition')} label="health.condition" />
+      <Check checked={health.pregnant} onChange={set('pregnant')} label="health.pregnant" />
+      <p className="note">ℹ️ {t('health.strapLimits')}</p>
+      <button className="primary big" disabled={!health.attested} onClick={onNext}>{t('guided.next')}</button>
+      {!health.attested && <small className="hint">{t('health.attestNeeded')}</small>}
+    </section>
+  )
+}
+
+// ── Step 3: are you fresh? ──────────────────────────────────────
+
+function ReadyStep({ ready, setReady, onNext }: { ready: Readiness; setReady: (r: Readiness) => void; onNext: () => void }) {
+  const t = useT()
+  const set = (k: keyof Readiness) => (v: boolean) => setReady({ ...ready, [k]: v })
+  return (
+    <section className="form">
+      <p className="hint">{t('ready.intro')}</p>
+      <Check checked={ready.sick} onChange={set('sick')} label="ready.sick" />
+      <Check checked={ready.hardSession48h} onChange={set('hardSession48h')} label="ready.hard48h" />
+      <Check checked={ready.exercisedToday} onChange={set('exercisedToday')} label="ready.today" />
+      {ready.sick && <p className="note">⛔ {t('ready.sickBlock')}</p>}
+      {(ready.hardSession48h || ready.exercisedToday) && <p className="note">⚠️ {t('caution.fatigue')}</p>}
+      <ul className="tips">
+        <li>{t('ready.tipFan')}</li>
+        <li>{t('ready.tipBreath')}</li>
+        <li>{t('ready.tipStrap')}</li>
+      </ul>
+      <button className="primary big" disabled={ready.sick} onClick={onNext}>{t('guided.next')}</button>
+    </section>
+  )
+}
+
+// ── Step 4: protocol ────────────────────────────────────────────
+
+function NumberField({ label, value, step, onChange }: { label: string; value: number; step: number; onChange: (v: number) => void }) {
+  return (
+    <label className="field">
+      {label}
+      <input type="number" inputMode="decimal" step={step} min={0} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    </label>
+  )
+}
+
+function ProtocolStep(props: {
+  profile: Profile
+  protocol: Protocol | null
+  setProtocol: (p: Protocol) => void
+  mode: TestInfo['mode']
+  setMode: (m: TestInfo['mode']) => void
+  blockers: string[]
+  cautions: string[]
+  connected: boolean
+  onStart: () => void
+  onEditProfile: () => void
+}) {
+  const t = useT()
+  const u = useUnits()
+  const { protocol: p, setProtocol, connected } = props
+
+  if (!p) {
+    return (
+      <section className="form">
+        <p className="note">{t('guided.needTime')}</p>
+        <button onClick={props.onEditProfile}>{t('guided.step.profile')}</button>
+      </section>
+    )
+  }
+  const unit = p.modality === 'bike' ? 'W' : 'km/h'
+  const upd = (k: keyof Protocol) => (v: number) => setProtocol({ ...p, [k]: v })
+  const ramp = expectedRampSec(sanitize(p))
+  const runner = p.modality === 'treadmill' || p.modality === 'outdoor'
+
+  return (
+    <section className="form">
+      <h2>{t(`modality.${p.modality}` as MessageKey)}</h2>
+      <p className="hint">{t('protocol.suggestion')}</p>
+
+      <div className="grid2">
+        <NumberField label={`${t('protocol.warmupMin')}`} value={p.warmupSec / 60} step={1} onChange={(v) => setProtocol({ ...p, warmupSec: v * 60 })} />
+        <NumberField label={`${t('protocol.warmupTarget')} (${unit})`} value={p.warmupTarget} step={p.modality === 'bike' ? 5 : 0.1} onChange={upd('warmupTarget')} />
+        <NumberField label={`${t(p.modality === 'walk' ? 'protocol.walkSpeed' : 'protocol.start')} (${unit})`} value={p.start} step={p.modality === 'bike' ? 5 : 0.1} onChange={upd('start')} />
+        <NumberField label={`${t(p.modality === 'walk' ? 'protocol.walkIncrement' : 'protocol.increment')} (${unit})`} value={p.increment} step={p.modality === 'bike' ? 1 : 0.1} onChange={upd('increment')} />
+        <label className="field">
+          {t('protocol.stepDuration')}
+          <select value={p.stepSec} onChange={(e) => upd('stepSec')(Number(e.target.value))}>
+            {[60, 90, 120].map((s) => (
+              <option key={s} value={s}>{formatDuration(s)}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {p.modality === 'walk' && <p className="hint">{t('protocol.walkExplain')}</p>}
+      {p.modality === 'treadmill' && <p className="hint">{t('protocol.grade1')}</p>}
+      {runner && (
+        <p className="hint">
+          {t('protocol.startPace')} {formatDuration(paceOf(p.start))} /km
+        </p>
+      )}
+      {ramp !== undefined && (
+        <p className="hint">
+          {t('protocol.expected')} ≈ {Math.round(ramp / 60)} min ({u.value(p, p.anchor!)}). {t('protocol.anchorNote')}
+        </p>
+      )}
+
+      <fieldset>
+        <legend>{t('protocol.mode')}</legend>
+        <label className="choice">
+          <input type="radio" name="mode" checked={props.mode === 'submax'} onChange={() => props.setMode('submax')} />
+          <span>
+            <strong>{t('protocol.submax')}</strong> — {t('protocol.submaxHint')}
+          </span>
+        </label>
+        <label className="choice">
+          <input type="radio" name="mode" checked={props.mode === 'full'} onChange={() => props.setMode('full')} />
+          <span>
+            <strong>{t('protocol.full')}</strong> — {t('protocol.fullHint')}
+          </span>
+        </label>
+      </fieldset>
+
+      <p className="note">⚠️ {t(`safety.${p.modality}` as MessageKey)}</p>
+      {p.modality === 'outdoor' && <p className="note">ℹ️ {t('protocol.outdoorNote')}</p>}
+      {props.cautions.includes('rhythm') && <p className="note">⛔ {t('caution.rhythm')}</p>}
+      {props.cautions.includes('notValidated') && <p className="note">⚠️ {t('caution.notValidated')}</p>}
+      {props.cautions.includes('fatigue') && <p className="note">⚠️ {t('caution.fatigue')}</p>}
+
+      <details className="symptoms" open>
+        <summary>{t('safety.stopTitle')}</summary>
+        <p>{t('safety.stopList')}</p>
+      </details>
+
+      {!connected && <p className="note">⚠️ {t('record.connectFirst')}</p>}
+      <button className="primary big" disabled={!connected || props.blockers.length > 0} onClick={props.onStart}>
+        {t('guided.start')}
+      </button>
+      <p className="hint">{t('record.screenOn')}</p>
+    </section>
+  )
+}
+
+// ── Run ─────────────────────────────────────────────────────────
+
+function GuidedRun(props: {
+  r: ReturnType<typeof useRecording>
+  info: TestInfo
+  showLive: boolean
+  setShowLive: (on: boolean) => void
+  voice: boolean
+  setVoiceState: (on: boolean) => void
+  onAnalyse: (s: Session) => void
+  onNew: () => void
+}) {
+  const { r, info, showLive, setShowLive, voice, setVoiceState, onAnalyse, onNew } = props
+  const t = useT()
+  const lang = useContext(LangContext)
+  const speechLang = lang === 'fr' ? 'fr-CA' : 'en-CA'
+  const u = useUnits()
+  const p = info.protocol
+  const [symptom, setSymptom] = useState(false)
+  const lastStage = useRef('')
+  const warned = useRef('')
+
+  const stage = r.phase === 'recording' && !r.settling ? stageAt(p, r.elapsed) : null
+
+  // Cues at each stage change, and a short vibration 10 s before.
+  useEffect(() => {
+    if (!stage) return
+    const key = `${stage.phase}-${stage.step}`
+    if (key !== lastStage.current) {
+      lastStage.current = key
+      const name = stage.phase === 'warmup' ? t('run.warmup') : `${t('run.step')} ${stage.step}`
+      say(`${name}. ${spoken(stage.target, u, t)}`, speechLang)
+      buzz([200, 100, 200])
+    } else if (stage.remaining <= 10 && warned.current !== key) {
+      warned.current = key
+      buzz(150)
+    }
+  })
+
+  function toggleVoice(on: boolean) {
+    setVoiceState(on)
+    setVoice(on)
+    localStorage.setItem(VOICE_KEY, on ? '1' : '0')
+  }
+
+  function toggleLive(on: boolean) {
+    if (on) r.resetLive()
+    setShowLive(on)
+    localStorage.setItem(LIVE_PREF, on ? '1' : '0')
+  }
+
+  if (r.phase === 'done') {
+    return (
+      <DoneView r={r} onAnalyse={onAnalyse} onNew={onNew}>
+        {symptom ? <p className="note">⛔ {t('safety.afterSymptom')}</p> : <p className="note">{t('run.cooldown')}</p>}
+      </DoneView>
+    )
+  }
+  return (
+    <div className="record run">
+      {r.settling || !stage ? (
+        <p className="big-number">
+          {t('record.settling')} {r.settleLeft} s
+        </p>
+      ) : (
+        <>
+          <p className="stage-name">
+            {stage.phase === 'warmup' ? t('run.warmup') : `${t('run.step')} ${stage.step}`} · {t('run.left')} {formatTime(stage.remaining)}
+          </p>
+          <p className="target" aria-live="polite">{u.target(stage.target)}</p>
+          {(p.modality === 'treadmill' || p.modality === 'outdoor') && stage.target.speed && (
+            <p className="pace">{formatDuration(paceOf(stage.target.speed))} /km</p>
+          )}
+          <p className="hint">
+            {t('run.next')} {u.target(stage.next)} · {t('run.total')} {formatTime(r.elapsed)}
+          </p>
+        </>
+      )}
+
+      <Stats r={r} />
+      <p className="hint">{t(info.mode === 'submax' ? 'run.rpeSubmax' : 'run.rpeFull')}</p>
+
+      <label className="switch">
+        <input type="checkbox" checked={voice} onChange={(e) => toggleVoice(e.target.checked)} />
+        {t('run.voice')}
+      </label>
+      <LiveSwitch on={showLive} onChange={toggleLive} />
+      {showLive && <LiveBox r={r} />}
+      {!r.connected && <p className="note">⚠️ {t('record.stripLost')}</p>}
+      {!isWakeLockSupported() && <p className="note">⚠️ {t('record.noWakeLock')}</p>}
+
+      <button className="danger big" onClick={() => window.confirm(t('record.confirmStop')) && r.stop()}>
+        {t('record.stop')}
+      </button>
+      <details className="symptoms">
+        <summary>{t('safety.stopTitle')}</summary>
+        <p>{t('safety.stopList')}</p>
+      </details>
+      <button
+        className="danger"
+        onClick={() => {
+          setSymptom(true)
+          say(t('safety.afterSymptomShort'), speechLang)
+          r.stop()
+        }}
+      >
+        {t('run.symptom')}
+      </button>
+    </div>
+  )
+}
+
+function spoken(x: Target, u: ReturnType<typeof useUnits>, t: (k: MessageKey) => string): string {
+  const parts: string[] = []
+  if (x.power !== undefined) parts.push(`${u.n0.format(x.power)} ${t('voice.watts')}`)
+  if (x.speed !== undefined) parts.push(`${u.n1.format(x.speed)} ${t('voice.kmh')}`)
+  if (x.grade !== undefined && x.grade > 0) parts.push(`${t('voice.grade')} ${u.n0.format(x.grade)} ${t('voice.percent')}`)
+  return parts.join(', ')
+}

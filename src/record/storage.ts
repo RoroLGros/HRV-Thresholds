@@ -3,6 +3,15 @@
 // so closing the page by mistake does not lose the data.
 
 import type { Packet } from './timing'
+import type { Protocol } from '../protocol/protocol'
+import type { Caution } from '../protocol/screening'
+
+/** Guided test settings, kept with the recording. */
+export interface TestInfo {
+  protocol: Protocol
+  mode: 'submax' | 'full'
+  cautions: Caution[]
+}
 
 export interface Session {
   id: string
@@ -13,6 +22,8 @@ export interface Session {
   updatedAt: number
   finished: boolean
   packets: Packet[]
+  /** Only for guided tests. */
+  test?: TestInfo
 }
 
 const DB_NAME = 'hrv-seuils'

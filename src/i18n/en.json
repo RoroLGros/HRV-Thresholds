@@ -1,0 +1,12 @@
+{
+  "app.title": "HRV Thresholds",
+  "app.tagline": "Find your training thresholds with a simple heart rate strap.",
+  "nav.test": "Guided test",
+  "nav.analyse": "Analysis",
+  "nav.history": "History",
+  "test.intro": "Coming soon: connect your Polar H10, pick a protocol and let the app guide you through the test.",
+  "analyse.intro": "Coming soon: import an RR interval file to compute your HRVT1 and HRVT2 thresholds.",
+  "history.intro": "Coming soon: see your previous tests and track your progress.",
+  "disclaimer": "Training threshold estimate for wellness purposes. Not a substitute for medical advice.",
+  "lang.switch": "Français"
+}

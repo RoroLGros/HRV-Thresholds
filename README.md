@@ -1,0 +1,64 @@
+# Seuils VFC (hrv-seuils)
+
+Application web gratuite pour **estimer ses seuils d'entraînement (HRVT1 et HRVT2)** à partir de la variabilité de la fréquence cardiaque (VFC), avec une simple ceinture **Polar H10**, sans CPET ni prise de lactate.
+
+> ⚠️ Estimation à des fins de bien-être et d'entraînement. Ne remplace pas un avis médical.
+
+## Pourquoi ?
+
+Les études montrent que les seuils dérivés de la VFC (HRVT1/HRVT2) sont proches des seuils ventilatoires (VT1/VT2) et lactiques (LT1/LT2) (Tanner, Millet & Bourdillon, 2024, *Sports Medicine – Open*). Mais aujourd'hui il faut un logiciel payant (Kubios) et beaucoup de manipulations. Ce projet veut rendre ça **simple et accessible à tous**.
+
+## Fonctionnalités prévues
+
+- **Test guidé** : questionnaire (âge, niveau, temps au 5/10 km, tapis/vélo…), protocole personnalisé, consignes en direct (vitesse/puissance, chrono), DFA-α1 en direct (optionnel).
+- **Analyse** : import d'un fichier RR → HRVT1/HRVT2 en FC, vitesse et puissance, avec graphiques ajustables.
+- **Entraînement au quotidien** : alerte de zone (rester sous HRVT1), suivi de la fatigue (durabilité).
+- **Historique** : suivi de la progression.
+- **Mode CPET** : comparaison avec un export COSMED.
+- Français par défaut, anglais disponible. Tous les calculs se font **sur l'appareil** (aucune donnée envoyée sur Internet).
+
+## Compatibilité
+
+| Appareil | Navigateur |
+|---|---|
+| Android, Mac, Windows | Chrome ou Edge |
+| iPhone / iPad | **Bluefy** (Safari ne supporte pas le Bluetooth web) |
+
+## Démarrer (développement)
+
+Prérequis : [Node.js](https://nodejs.org) 20 ou plus.
+
+```bash
+npm install        # installe les dépendances (une seule fois)
+npm run dev        # lance l'app sur http://localhost:5173
+npm test           # lance les tests automatiques
+npm run build      # crée la version finale dans dist/
+```
+
+## Organisation du code
+
+```
+src/core/     le « cerveau » : artefacts, DFA-α1, seuils (aucune interface)
+src/ble/      connexion Bluetooth à la Polar H10
+src/import/   lecture des fichiers RR et des exports CPET
+src/ui/       écrans de l'application
+src/i18n/     textes en français (fr.json) et anglais (en.json)
+tests/        tests automatiques (Vitest)
+validation/   scripts Python de vérification (NeuroKit2)
+data/         TES fichiers personnels — jamais publiés (ignorés par Git)
+```
+
+**Règle pour les textes :** chaque texte affiché doit exister dans `fr.json` **et** `en.json` (un test le vérifie).
+
+## Avancement
+
+- [x] **Étape 0** — Squelette du projet : React + TypeScript + Vite, PWA installable, FR/EN, tests
+- [ ] **Étape 1** — Cœur d'analyse : correction d'artefacts, DFA-α1, détection des seuils
+- [ ] **Étape 2** — Écran Analyse (import de fichier → rapport)
+- [ ] **Étape 3** — Enregistrement Polar H10 + test guidé + α1 en direct
+- [ ] **Étape 4** — Comparaison avec le CPET (COSMED)
+- [ ] **Étape 5** — Validation avec des participants
+
+## Références
+
+- Tanner V, Millet GP, Bourdillon N. *Agreement Between Heart Rate Variability-Derived vs. Ventilatory and Lactate Thresholds: A Systematic Review with Meta-Analyses.* Sports Med Open. 2024;10:109. doi:10.1186/s40798-024-00768-8

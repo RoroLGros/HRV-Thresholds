@@ -1,0 +1,12 @@
+{
+  "app.title": "Seuils VFC",
+  "app.tagline": "Trouve tes seuils d'entraînement avec une simple ceinture cardio.",
+  "nav.test": "Test guidé",
+  "nav.analyse": "Analyse",
+  "nav.history": "Historique",
+  "test.intro": "Bientôt : connecte ta Polar H10, choisis ton protocole et laisse l'application te guider pendant le test.",
+  "analyse.intro": "Bientôt : importe un fichier d'intervalles RR pour calculer tes seuils HRVT1 et HRVT2.",
+  "history.intro": "Bientôt : retrouve tes tests précédents et suis ta progression.",
+  "disclaimer": "Estimation de seuils d'entraînement à des fins de bien-être. Ne remplace pas un avis médical.",
+  "lang.switch": "English"
+}

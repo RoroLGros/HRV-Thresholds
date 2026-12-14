@@ -57,7 +57,10 @@ data/         TES fichiers personnels — jamais publiés (ignorés par Git)
   - [ ] À venir : algorithme Lipponen-Tarvainen complet, vérification croisée avec FatMaxxer et NeuroKit2
 - [x] **Étape 2** — Écran Analyse : import d'un fichier RR (.txt/.csv, ms ou s), exemple simulé, HRVT1/HRVT2, graphiques α1 vs FC et α1 vs temps, segment ajustable, tableau des données, avertissements
   - [ ] À venir : import .FIT, export du rapport (PDF)
-- [ ] **Étape 3** — Enregistrement Polar H10 + test guidé + α1 en direct
+- [~] **Étape 3** — Enregistrement Polar H10 + test guidé + α1 en direct
+  - [x] 3a : enregistrement libre (stabilisation 8 s, battements perdus détectés, écran gardé allumé, sauvegarde auto sur l'appareil), α1 en direct optionnel, Historique (analyser / télécharger RR / supprimer)
+  - [ ] 3b : test guidé (questionnaire, Q-AAP+, protocoles, consignes vocales)
+  - [ ] Mise en ligne gratuite (GitHub Pages) pour l'iPhone (Bluefy)
 - [ ] **Étape 4** — Comparaison avec le CPET (COSMED)
 - [ ] **Étape 5** — Validation avec des participants
 

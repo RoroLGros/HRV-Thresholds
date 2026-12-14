@@ -18,6 +18,8 @@ export interface H10State {
   hr: number | null
   contact: SkinContact
   battery: number | null
+  /** Time (ms, Date.now()) when the strap (re)connected: its first seconds are skipped. */
+  connectedAt: number | null
   /** Time (ms, Date.now()) of the last data received; used to detect a silent strap. */
   lastDataAt: number | null
   error: string | null
@@ -39,6 +41,7 @@ class H10Connection {
     hr: null,
     contact: 'unknown',
     battery: null,
+    connectedAt: null,
     lastDataAt: null,
     error: null,
   }
@@ -101,7 +104,7 @@ class H10Connection {
     const measurement = await hrService.getCharacteristic('heart_rate_measurement')
     measurement.addEventListener('characteristicvaluechanged', this.handleMeasurement)
     await measurement.startNotifications()
-    this.set({ status: 'connected', deviceName: device.name ?? 'Polar H10', error: null })
+    this.set({ status: 'connected', deviceName: device.name ?? 'Polar H10', error: null, connectedAt: Date.now() })
 
     // Battery is optional: some straps do not expose it.
     try {

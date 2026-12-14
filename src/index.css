@@ -221,3 +221,26 @@ footer {
 details table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 0.5rem; }
 details th, details td { text-align: right; padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--border); }
 details summary { cursor: pointer; }
+
+/* ---------- Record & history ---------- */
+.record > * + * { margin-top: 0.9rem; }
+.record h2 { margin: 0; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.primary:disabled { opacity: 0.4; cursor: not-allowed; }
+button.danger { border-color: #e03131; color: #e03131; }
+button.big { width: 100%; padding: 1rem; font-size: 1.15rem; }
+.switch { display: flex; align-items: center; gap: 0.6rem; }
+.switch input { width: 1.2rem; height: 1.2rem; accent-color: var(--accent); }
+.big-number { font-size: 3.2rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; margin: 0.5rem 0; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; text-align: center; }
+.stats > div { border: 1px solid var(--border); border-radius: 12px; padding: 0.5rem; display: flex; flex-direction: column; }
+.stat-value { font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat-label { font-size: 0.8rem; color: var(--muted); }
+.live { border: 1px solid var(--border); border-radius: 12px; padding: 0.75rem; display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
+.live-value { font-size: 2.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.history { list-style: none; padding: 0; }
+.history li { border: 1px solid var(--border); border-radius: 12px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.history li + li { margin-top: 0.6rem; }
+.history li > div:first-child { display: flex; flex-direction: column; }
+.history small { color: var(--muted); }

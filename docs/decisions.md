@@ -12,11 +12,11 @@ Ce fichier garde la trace des décisions prises à partir des revues de littéra
 
 ## Étape 3 — Enregistrement (à faire)
 
-- Ignorer les ~8 premières secondes après la connexion (contact de la ceinture qui se stabilise). *(CardioTrace)*
-- Détection des battements perdus tolérante aux « rafales » Bluetooth : comparer RR cumulés et temps réel sur 10–30 s, pas paquet par paquet. *(CardioTrace)*
+- Ignorer les ~8 premières secondes après la connexion (contact de la ceinture qui se stabilise). *(CardioTrace)* ✅ fait
+- Détection des battements perdus tolérante aux « rafales » Bluetooth : plancher du décalage (arrivée − RR cumulés) sur les 15 s suivantes, perte si hausse > 0,3 s confirmée par ≥ 5 s de données. *(CardioTrace)* ✅ fait
 - La liste Bluetooth n'affiche que les ceintures Polar H10/H9 (montres et capteurs optiques non validés pour α1). ✅ fait
-- Alerte « zone 2 » en direct : seulement après **2 fenêtres consécutives** sous 0,75 (un seul battement ectopique fait un faux creux).
-- Écran allumé obligatoire (Wake Lock).
+- Zone en direct : ne change qu'après **2 fenêtres consécutives** (un seul battement ectopique fait un faux creux). ✅ fait
+- Écran allumé obligatoire (Wake Lock). ✅ fait
 
 ## Correction des artefacts (à améliorer)
 

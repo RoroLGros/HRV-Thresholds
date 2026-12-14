@@ -2,9 +2,11 @@
 // see the alpha1 curves, the suggested HRVT1/HRVT2, and adjust the fitted segment.
 
 import { useContext, useMemo, useState, type DragEvent } from 'react'
-import { analyseRR, findThresholds, HRVT1_ALPHA, HRVT2_ALPHA, WARN_ARTIFACT_PCT, type Analysis, type ThresholdFlag } from '../core'
+import { analyseBeats, analyseRR, findThresholds, HRVT1_ALPHA, HRVT2_ALPHA, WARN_ARTIFACT_PCT, type Analysis, type ThresholdFlag } from '../core'
 import { syntheticRamp } from '../core/demo'
 import { parseRRText, RRParseError } from '../import/rrFile'
+import { missedBeatTimes, timeBeats } from '../record/timing'
+import type { Session } from '../record/storage'
 import { LangContext, useT, type MessageKey } from '../i18n'
 import { Alpha1Chart, type ChartPoint } from './charts/Alpha1Chart'
 
@@ -30,12 +32,18 @@ const FLAG_MESSAGES: Record<ThresholdFlag, MessageKey> = {
   manual_bounds: 'flag.manual_bounds',
 }
 
-export function AnalyseScreen() {
+export function AnalyseScreen({ session }: { session?: Session | null }) {
   const t = useT()
   const lang = useContext(LangContext)
   const nf = (digits: number) => new Intl.NumberFormat(lang === 'fr' ? 'fr-CA' : 'en-CA', { maximumFractionDigits: digits, minimumFractionDigits: digits })
 
-  const [loaded, setLoaded] = useState<Loaded | null>(null)
+  // A recording opened from the Record or History screen (the parent gives this
+  // component a new `key` for each session, so this initial value is recomputed).
+  const [loaded, setLoaded] = useState<Loaded | null>(() => {
+    if (!session) return null
+    const { beats, gaps } = timeBeats(session.packets)
+    return { name: session.name, simulated: false, analysis: analyseBeats(beats, {}, missedBeatTimes(gaps)) }
+  })
   const [error, setError] = useState<MessageKey | null>(null)
   const [bounds, setBounds] = useState<{ startT: number; endT: number } | null>(null)
 
@@ -44,6 +52,7 @@ export function AnalyseScreen() {
     setError(null)
     setLoaded({ name, simulated, analysis: analyseRR(rr) })
   }
+
 
   async function readFile(file: File) {
     try {

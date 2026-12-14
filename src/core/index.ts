@@ -10,6 +10,7 @@ export * from './detrend'
 export * from './dfa'
 export * from './windows'
 export * from './thresholds'
+export * from './live'
 
 export interface AnalysisOptions extends WindowOptions, ThresholdOptions {}
 
@@ -26,9 +27,15 @@ export function analyseRR(rr: readonly number[], options: AnalysisOptions = {}):
   return analyseBeats(toBeats(rr), options)
 }
 
-export function analyseBeats(raw: readonly Beat[], options: AnalysisOptions = {}): Analysis {
-  const { beats, artifactTimes, total } = correctArtifacts(raw)
-  const windows = analyseWindows(beats, artifactTimes, options)
+/**
+ * @param missedTimes times (s) of beats lost in transmission (Bluetooth gaps):
+ *                    counted as artifacts like the others.
+ */
+export function analyseBeats(raw: readonly Beat[], options: AnalysisOptions = {}, missedTimes: readonly number[] = []): Analysis {
+  const corrected = correctArtifacts(raw)
+  const artifactTimes = [...corrected.artifactTimes, ...missedTimes].sort((a, b) => a - b)
+  const total = corrected.total + missedTimes.length
+  const windows = analyseWindows(corrected.beats, artifactTimes, options)
   return {
     windows,
     thresholds: findThresholds(windows, options),

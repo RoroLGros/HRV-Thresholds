@@ -1,19 +1,27 @@
 import { useState } from 'react'
 import { AnalyseScreen } from './ui/AnalyseScreen'
 import { ConnectionBadge } from './ui/ConnectionBadge'
+import { HistoryScreen } from './ui/HistoryScreen'
+import { RecordScreen } from './ui/RecordScreen'
+import type { Session } from './record/storage'
 import { LangContext, loadLang, saveLang, translate, type Lang, type MessageKey } from './i18n'
 
 type Screen = 'test' | 'analyse' | 'history'
 
-const screens: { id: Screen; label: MessageKey; intro: MessageKey }[] = [
-  { id: 'test', label: 'nav.test', intro: 'test.intro' },
-  { id: 'analyse', label: 'nav.analyse', intro: 'analyse.intro' },
-  { id: 'history', label: 'nav.history', intro: 'history.intro' },
+const screens: { id: Screen; label: MessageKey }[] = [
+  { id: 'test', label: 'nav.test' },
+  { id: 'analyse', label: 'nav.analyse' },
+  { id: 'history', label: 'nav.history' },
 ]
 
 export default function App() {
   const [lang, setLang] = useState<Lang>(loadLang)
   const [screen, setScreen] = useState<Screen>('test')
+  const [toAnalyse, setToAnalyse] = useState<Session | null>(null)
+  const openInAnalyse = (s: Session) => {
+    setToAnalyse(s)
+    setScreen('analyse')
+  }
   const t = (key: MessageKey) => translate(lang, key)
 
   function toggleLang() {
@@ -23,7 +31,6 @@ export default function App() {
     document.documentElement.lang = next
   }
 
-  const current = screens.find((s) => s.id === screen)!
 
   return (
     <LangContext.Provider value={lang}>
@@ -44,7 +51,9 @@ export default function App() {
       </nav>
 
       <main>
-        {screen === 'analyse' ? <AnalyseScreen /> : <p>{t(current.intro)}</p>}
+        {screen === 'test' && <RecordScreen onAnalyse={openInAnalyse} />}
+        {screen === 'analyse' && <AnalyseScreen key={toAnalyse?.id ?? 'none'} session={toAnalyse} />}
+        {screen === 'history' && <HistoryScreen onAnalyse={openInAnalyse} />}
       </main>
 
       <footer>{t('disclaimer')}</footer>

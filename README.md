@@ -55,7 +55,8 @@ data/         TES fichiers personnels — jamais publiés (ignorés par Git)
 - [x] **Étape 0** — Squelette du projet : React + TypeScript + Vite, PWA installable, FR/EN, tests
 - [x] **Étape 1** — Cœur d'analyse : correction d'artefacts, lissage λ=500, DFA-α1 (fenêtre 2 min / 5 s, boîtes 4–16), détection HRVT1/HRVT2 + indicateur de connexion H10
   - [ ] À venir : algorithme Lipponen-Tarvainen complet, vérification croisée avec FatMaxxer et NeuroKit2
-- [ ] **Étape 2** — Écran Analyse (import de fichier → rapport)
+- [x] **Étape 2** — Écran Analyse : import d'un fichier RR (.txt/.csv, ms ou s), exemple simulé, HRVT1/HRVT2, graphiques α1 vs FC et α1 vs temps, segment ajustable, tableau des données, avertissements
+  - [ ] À venir : import .FIT, export du rapport (PDF)
 - [ ] **Étape 3** — Enregistrement Polar H10 + test guidé + α1 en direct
 - [ ] **Étape 4** — Comparaison avec le CPET (COSMED)
 - [ ] **Étape 5** — Validation avec des participants

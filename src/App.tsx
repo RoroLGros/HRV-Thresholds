@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AnalyseScreen } from './ui/AnalyseScreen'
 import { ConnectionBadge } from './ui/ConnectionBadge'
 import { LangContext, loadLang, saveLang, translate, type Lang, type MessageKey } from './i18n'
 
@@ -43,7 +44,7 @@ export default function App() {
       </nav>
 
       <main>
-        <p>{t(current.intro)}</p>
+        {screen === 'analyse' ? <AnalyseScreen /> : <p>{t(current.intro)}</p>}
       </main>
 
       <footer>{t('disclaimer')}</footer>

@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // On GitHub Pages the app is served from /<repo>/ (set by the deploy workflow).
+  base: process.env.BASE_PATH ?? '/',
   plugins: [
     react(),
     // Makes the app installable on phones and usable offline.

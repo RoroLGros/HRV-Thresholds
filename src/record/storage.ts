@@ -46,7 +46,7 @@ export function newSessionId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-/** Starts a file download in the browser. */
+/** Starts a file download in the browser (works on computers, often ignored on iPhone). */
 export function download(filename: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
   const a = document.createElement('a')
@@ -54,6 +54,45 @@ export function download(filename: string, text: string) {
   a.download = filename
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/**
+ * Exports a text file. On phones, opens the system share sheet (AirDrop, Files, Mail...),
+ * because iPhone browsers usually ignore downloads. On computers, downloads the file.
+ */
+export async function exportFile(filename: string, text: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const file = new File([text], filename, { type: 'text/plain' })
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: filename })
+      return 'shared'
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled'
+      // Sharing refused for another reason: fall back to a download.
+    }
+  }
+  download(filename, text)
+  return 'downloaded'
+}
+
+/** Copies text to the clipboard (backup when sharing/downloading is not possible). */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    // Older method, still supported by some in-app browsers.
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    const ok = document.execCommand('copy')
+    area.remove()
+    return ok
+  }
 }
 
 /** e.g. "2026-12-14_17h05" for file names. */

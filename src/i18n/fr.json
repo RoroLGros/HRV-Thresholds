@@ -82,7 +82,10 @@
   "record.sessionName": "Enregistrement",
   "history.empty": "Aucun enregistrement pour l'instant. Ils apparaîtront ici, sauvegardés sur cet appareil uniquement.",
   "history.interrupted": "interrompu",
-  "history.download": "Télécharger RR",
+  "history.download": "Exporter RR",
   "history.delete": "Supprimer",
-  "history.confirmDelete": "Supprimer définitivement cet enregistrement ?"
+  "history.confirmDelete": "Supprimer définitivement cet enregistrement ?",
+  "history.copy": "Copier RR",
+  "history.copied": "Données RR copiées : colle-les dans Notes, un courriel ou un message.",
+  "history.copyFailed": "La copie n'a pas fonctionné dans ce navigateur."
 }

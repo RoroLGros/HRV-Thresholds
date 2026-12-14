@@ -82,7 +82,10 @@
   "record.sessionName": "Recording",
   "history.empty": "No recordings yet. They will appear here, saved on this device only.",
   "history.interrupted": "interrupted",
-  "history.download": "Download RR",
+  "history.download": "Export RR",
   "history.delete": "Delete",
-  "history.confirmDelete": "Permanently delete this recording?"
+  "history.confirmDelete": "Permanently delete this recording?",
+  "history.copy": "Copy RR",
+  "history.copied": "RR data copied: paste it into Notes, an email or a message.",
+  "history.copyFailed": "Copying did not work in this browser."
 }

@@ -1,7 +1,7 @@
 // List of recordings saved on this device: analyse, download (RR .txt) or delete.
 
 import { useEffect, useState } from 'react'
-import { deleteSession, download, listSessions, stamp, type Session } from '../record/storage'
+import { copyText, deleteSession, exportFile, listSessions, stamp, type Session } from '../record/storage'
 import { rrToText, timeBeats } from '../record/timing'
 import { useT } from '../i18n'
 
@@ -13,6 +13,7 @@ const formatTime = (s: number) => {
 export function HistoryScreen({ onAnalyse }: { onAnalyse: (s: Session) => void }) {
   const t = useT()
   const [sessions, setSessions] = useState<Session[] | null>(null)
+  const [message, setMessage] = useState<{ id: string; text: string } | null>(null)
 
   const refresh = () => listSessions().then(setSessions, () => setSessions([]))
   useEffect(() => {
@@ -37,7 +38,17 @@ export function HistoryScreen({ onAnalyse }: { onAnalyse: (s: Session) => void }
             </div>
             <div className="actions">
               <button onClick={() => onAnalyse(s)}>{t('record.analyse')}</button>
-              <button onClick={() => download(`rr_${stamp(s.startedAt)}.txt`, rrToText(timeBeats(s.packets).beats))}>{t('history.download')}</button>
+              <button onClick={() => void exportFile(`rr_${stamp(s.startedAt)}.txt`, rrToText(timeBeats(s.packets).beats))}>
+                {t('history.download')}
+              </button>
+              <button
+                onClick={async () => {
+                  const ok = await copyText(rrToText(timeBeats(s.packets).beats))
+                  setMessage({ id: s.id, text: t(ok ? 'history.copied' : 'history.copyFailed') })
+                }}
+              >
+                {t('history.copy')}
+              </button>
               <button
                 className="danger"
                 onClick={async () => {
@@ -49,6 +60,7 @@ export function HistoryScreen({ onAnalyse }: { onAnalyse: (s: Session) => void }
                 {t('history.delete')}
               </button>
             </div>
+            {message?.id === s.id && <small role="status">{message.text}</small>}
           </li>
         )
       })}

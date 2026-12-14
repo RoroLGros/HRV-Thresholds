@@ -56,7 +56,7 @@ data/         TES fichiers personnels — jamais publiés (ignorés par Git)
 
 - [x] **Étape 0** — Squelette du projet : React + TypeScript + Vite, PWA installable, FR/EN, tests
 - [x] **Étape 1** — Cœur d'analyse : correction d'artefacts, lissage λ=500, DFA-α1 (fenêtre 2 min / 5 s, boîtes 4–16), détection HRVT1/HRVT2 + indicateur de connexion H10
-  - [ ] À venir : algorithme Lipponen-Tarvainen complet, vérification croisée avec FatMaxxer et NeuroKit2
+  - [x] Correction d'artefacts Lipponen-Tarvainen (comme Kubios « automatique »), détections identiques à NeuroKit2 ; DFA-α1 identique à FatMaxxer
 - [x] **Étape 2** — Écran Analyse : import d'un fichier RR (.txt/.csv, ms ou s), exemple simulé, HRVT1/HRVT2, graphiques α1 vs FC et α1 vs temps, segment ajustable, tableau des données, avertissements
   - [ ] À venir : import .FIT, export du rapport (PDF)
 - [~] **Étape 3** — Enregistrement Polar H10 + test guidé + α1 en direct
@@ -70,7 +70,7 @@ data/         TES fichiers personnels — jamais publiés (ignorés par Git)
 
 | Étape | Réglage | Source |
 |---|---|---|
-| Artefacts | battements manqués scindés, battements en trop fusionnés, aberrants retirés (tolérance 25 % < 80 bpm, 5 % > 95 bpm) | FatMaxxer « Auto » |
+| Artefacts | classement automatique (ectopique, manqué, en trop, long/court) avec seuils adaptés à la variabilité locale ; manqués insérés, en trop retirés, ectopiques réalignés | Lipponen & Tarvainen 2019 (Kubios « automatique »), via CardioTrace / NeuroKit2 |
 | Lissage | smoothness priors, λ = 500 | Tarvainen 2002, Kubios |
 | DFA-α1 | boîtes de 4 à 16 battements | Rogers 2021 |
 | Fenêtres | 120 s, recalculées toutes les 5 s, horodatées au centre | Rogers 2021, Fleitas-Paniagua 2023 |

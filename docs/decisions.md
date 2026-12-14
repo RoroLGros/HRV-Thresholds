@@ -18,9 +18,13 @@ Ce fichier garde la trace des décisions prises à partir des revues de littéra
 - Zone en direct : ne change qu'après **2 fenêtres consécutives** (un seul battement ectopique fait un faux creux). ✅ fait
 - Écran allumé obligatoire (Wake Lock). ✅ fait
 
-## Correction des artefacts (à améliorer)
+## Correction des artefacts
 
-- Porter l'algorithme Lipponen-Tarvainen (méthode « automatique » de Kubios) depuis **CardioTrace** (licence MIT, port ligne à ligne de NeuroKit2). Garder la mention de licence MIT.
+- Algorithme **Lipponen & Tarvainen 2019** (méthode « automatique » de Kubios), porté depuis **CardioTrace** (licence MIT, mention conservée dans `src/core/artifacts.ts`), lui-même port ligne à ligne de NeuroKit2 `signal_fixpeaks` (méthode « kubios »). ✅ fait
+- Vérifié : détections **identiques à NeuroKit2** (0.2.10) sur 4 signaux (bruit, défauts injectés, rampe simulée, 1er enregistrement H10).
+- 1er enregistrement H10 réel : 2 intervalles signalés au lieu de 6 avec l'ancienne règle (médiane locale), qui prenait une décélération rapide normale pour des artefacts.
+- **À vérifier sur une vraie rampe :** sur la rampe *simulée* (bruit gaussien pur), la méthode signale ~3 % de battements pourtant normaux, surtout à haute intensité, ce qui exclut des fenêtres (> 5 %) et déplace HRVT2 de 0 à 5 bpm selon la graine. Sur un signal simulé plus réaliste (respiration + petit bruit) et sur l'enregistrement réel au repos : ~0 faux positif. Comparer le % d'artefacts par fenêtre dès le premier test H10 en rampe.
+- α1 en direct : correction faite sur la fenêtre de 2 min seulement → peut différer légèrement (< 0,05 sur la rampe simulée) de l'analyse après le test.
 
 ## Résultats et vocabulaire
 

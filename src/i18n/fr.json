@@ -70,7 +70,7 @@
   "record.zoneBetween": "Entre HRVT1 et HRVT2",
   "record.zoneAbove2": "Au-dessus de HRVT2",
   "record.liveArtifacts": "Beaucoup d'artefacts : valeur peu fiable.",
-  "record.liveWaiting": "DFA-α1 disponible après 2 minutes d'enregistrement.",
+  "record.liveWaiting": "DFA-α1 disponible après 2 minutes d'enregistrement (fenêtre de 2 min), puis mis à jour toutes les 5 s.",
   "record.stripLost": "Ceinture déconnectée : reconnexion en cours. Les battements manquants seront comptés comme artefacts.",
   "record.noWakeLock": "Ce navigateur ne peut pas garder l'écran allumé : désactive la mise en veille automatique pendant le test.",
   "record.stop": "Arrêter",

@@ -91,6 +91,7 @@ export function RecordScreen({ onAnalyse }: { onAnalyse: (s: Session) => void })
   }
 
   function toggleLive(on: boolean) {
+    if (on) lastLiveAt.current = 0
     setShowLive(on)
     localStorage.setItem(LIVE_PREF, on ? '1' : '0')
   }
@@ -176,6 +177,12 @@ export function RecordScreen({ onAnalyse }: { onAnalyse: (s: Session) => void })
               <span className="stat-label">{t('record.lost')}</span>
             </div>
           </div>
+
+          {/* Can be switched on or off at any time: alpha1 uses everything recorded so far. */}
+          <label className="switch">
+            <input type="checkbox" checked={showLive} onChange={(e) => toggleLive(e.target.checked)} />
+            {t('record.liveOption')}
+          </label>
 
           {showLive && (
             <div className="live" aria-live="polite">

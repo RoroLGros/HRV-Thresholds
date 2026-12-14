@@ -70,7 +70,7 @@
   "record.zoneBetween": "Between HRVT1 and HRVT2",
   "record.zoneAbove2": "Above HRVT2",
   "record.liveArtifacts": "Many artifacts: unreliable value.",
-  "record.liveWaiting": "DFA-α1 available after 2 minutes of recording.",
+  "record.liveWaiting": "DFA-α1 available after 2 minutes of recording (2-min window), then updated every 5 s.",
   "record.stripLost": "Strap disconnected: reconnecting. Missing beats will be counted as artifacts.",
   "record.noWakeLock": "This browser cannot keep the screen on: turn off auto-lock during the test.",
   "record.stop": "Stop",

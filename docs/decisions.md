@@ -53,9 +53,11 @@ Ce fichier garde la trace des décisions prises à partir des revues de littéra
 
 ## Test guidé (étape 3b)
 
-- Protocoles A–D de la revue de littérature : tapis (pente 1 %, paliers 1 min), extérieur (paliers 2 min, +0,6–0,8 km/h), vélo (départ 48 % FTP, +4 % FTP/min, 5–20 W/min ; sans FTP : W/kg selon niveau × poids), marche (+1 % de pente/min jusqu'à 12 %, puis +0,3 km/h). ✅ fait
+- Protocoles A–D de la revue de littérature : tapis (pente 1 %, paliers 1 min), extérieur (paliers 2 min, +0,6–0,8 km/h), vélo (départ 48 % FTP, +4 % FTP/min, 5–20 W/min — **sous** la plage validée de 15–30 W/min (Fleitas-Paniagua 2023) pour les FTP < 375 W, à revoir ; sans FTP : W/kg selon niveau × poids), marche (+1 % de pente/min jusqu'à 12 %, puis +0,3 km/h). ✅ fait
 - Les ancres (5 km × 0,92, 10 km × 0,97, FTP) sont des **valeurs par défaut non validées** : affichées comme suggestions modifiables. Paliers limités à **2 min** (Tanner 2024).
-- Test **sous-maximal par défaut** (arrêt ≈ 15/20) ; complet ≈ 17/20, jamais jusqu'à l'épuisement.
+- Test **sous-maximal par défaut** (arrêt « difficile » ≈ 5/10) ; complet « très difficile » ≈ 7/10, jamais jusqu'à l'épuisement.
+- Échelle d'effort **0–10** (plus simple que 6–20). Correspondance par les mots : « difficile » = 15/20 = 5/10, « très difficile » = 17/20 = 7/10 (Borg CR10). Les études de la revue donnent leurs critères sur 20.
+- « Entraînement difficile » = intervalles, course/compétition, tempo/seuil, test maximal, ou ≥ 90 min (Van Hooren 2023, Rayo Martín 2026, Nuuttila 2025).
 - Rythme irrégulier / stimulateur / greffe → enregistrement possible, **seuils non calculés**. Médicaments (bêtabloquants, GLP-1…), maladie cardiaque, diabète, hypertension, grossesse, âge < 18 ou > 70 → « non validé pour toi ». Maladie cette semaine → test bloqué. Effort récent → avertissement (HRVT1 ≈ 10 bpm plus bas).
 - Pas d'arrêt automatique basé sur α1 : aucune règle d'arrêt n'a été validée.
 - Vitesse/puissance aux seuils = celle de la rampe à ce moment, avec la note qu'elle surestime l'effort tenable.

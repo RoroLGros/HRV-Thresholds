@@ -52,11 +52,18 @@ describe('protocol suggestion', () => {
     expect(p.increment).toBeLessThanOrEqual(0.8)
   })
 
-  it('bike with FTP 250 W: start ~120 W, +10 W per min', () => {
+  it('bike with FTP 250 W: start ~120 W, +15 W per min (validated minimum)', () => {
     const p = suggestProtocol({ modality: 'bike', ftp: 250 })!
     expect(p.start).toBe(120)
-    expect(p.increment).toBe(10)
+    expect(p.increment).toBe(15)
     expect(p.warmupTarget).toBe(100)
+  })
+
+  it('bike: only beginners get a ramp gentler than 15 W/min', () => {
+    expect(suggestProtocol({ modality: 'bike', ftp: 120 })!.increment).toBe(5)
+    expect(suggestProtocol({ modality: 'bike', ftp: 500 })!.increment).toBe(20)
+    expect(suggestProtocol({ modality: 'bike', weightKg: 60, level: 'untrained' })!.increment).toBe(10)
+    expect(suggestProtocol({ modality: 'bike', weightKg: 60, level: 'trained' })!.increment).toBe(15)
   })
 
   it('bike without FTP needs weight and level', () => {
@@ -105,7 +112,7 @@ describe('stages', () => {
 
   it('bike targets are in watts', () => {
     const b = suggestProtocol({ modality: 'bike', ftp: 250 })!
-    expect(stepTarget(b, 3)).toEqual({ power: 150 })
+    expect(stepTarget(b, 3)).toEqual({ power: 165 })
   })
 })
 

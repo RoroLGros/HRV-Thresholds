@@ -164,6 +164,8 @@ footer {
 .file-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .file-row > div { display: flex; flex-direction: column; }
 .note { font-size: 0.9rem; }
+.enough { border: 2px solid #2b8a3e; border-radius: 12px; padding: 0.6rem 0.8rem; margin: 0.5rem 0; }
+.enough p { margin: 0 0 0.25rem; font-weight: 600; }
 .error { color: #c92a2a; }
 
 .results { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }

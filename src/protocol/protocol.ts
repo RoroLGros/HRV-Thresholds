@@ -85,6 +85,11 @@ export function runAnchor(p: Profile): number | undefined {
 
 const WKG_ANCHOR: Record<Level, number> = { untrained: 1.75, recreational: 2.75, trained: 3.75 }
 
+/** Validated bike ramps are 15–30 W/min (Fleitas-Paniagua 2023). */
+const MIN_BIKE_SLOPE = 15
+/** Below this FTP (≈ untrained), a 15 W/min ramp would reach FTP in ~5 min: keep a gentler slope. */
+const BEGINNER_FTP = 150
+
 /** Suggested protocol, or null if the profile lacks the data it needs. */
 export function suggestProtocol(p: Profile): Protocol | null {
   switch (p.modality) {
@@ -124,7 +129,7 @@ export function suggestProtocol(p: Profile): Protocol | null {
           warmupSec: 300,
           warmupTarget: round5(0.4 * p.ftp),
           start: round5(0.48 * p.ftp),
-          increment: clamp(Math.round(0.04 * p.ftp), 5, 20),
+          increment: p.ftp < BEGINNER_FTP ? clamp(Math.round(0.04 * p.ftp), 5, 15) : clamp(Math.round(0.04 * p.ftp), MIN_BIKE_SLOPE, 30),
           stepSec: 60,
           anchor: p.ftp,
         }
@@ -136,7 +141,7 @@ export function suggestProtocol(p: Profile): Protocol | null {
         warmupSec: 300,
         warmupTarget: round5(0.4 * anchor),
         start: round5((p.level === 'untrained' ? 1.0 : 1.5) * p.weightKg),
-        increment: p.weightKg < 70 ? 10 : 15,
+        increment: p.level === 'untrained' ? (p.weightKg < 70 ? 10 : 15) : MIN_BIKE_SLOPE,
         stepSec: 60,
         anchor,
       }

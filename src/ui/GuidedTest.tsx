@@ -19,6 +19,8 @@ import {
 import { assess, emptyHealth, emptyReadiness, type HealthAnswers, type Readiness } from '../protocol/screening'
 import { buzz, say, setVoice, unlockVoice } from '../record/cues'
 import { useRecording } from '../record/useRecording'
+import { missedBeatTimes } from '../record/timing'
+import { analyseBeats, dataProgress, type DataProgress } from '../core'
 import { isWakeLockSupported } from '../record/wakeLock'
 import type { Session, TestInfo } from '../record/storage'
 import { LangContext, useT, type Lang, type MessageKey } from '../i18n'
@@ -426,6 +428,8 @@ function GuidedRun(props: {
   const [symptom, setSymptom] = useState(false)
   const lastStage = useRef('')
   const warned = useRef('')
+  const [progress, setProgress] = useState<DataProgress>({ hrvt1: false, hrvt2: false })
+  const lastCheck = useRef(0)
 
   const stage = r.phase === 'recording' && !r.settling ? stageAt(p, r.elapsed) : null
 
@@ -443,6 +447,37 @@ function GuidedRun(props: {
       buzz(150)
     }
   })
+
+  // Every 30 s: analyse the data so far and tell when each threshold is covered.
+  // Information only: the person decides when to stop.
+  useEffect(() => {
+    if (r.phase !== 'recording' || r.settling || !r.timed || r.now - lastCheck.current < 30000) return
+    lastCheck.current = r.now
+    const a = analyseBeats(r.timed.beats, {}, missedBeatTimes(r.timed.gaps))
+    const next = dataProgress(a.windows, a.thresholds)
+    // Once covered, stays covered (a later noisy window should not take the message back).
+    setProgress((prev) =>
+      (next.hrvt1 && !prev.hrvt1) || (next.hrvt2 && !prev.hrvt2)
+        ? { hrvt1: prev.hrvt1 || next.hrvt1, hrvt2: prev.hrvt2 || next.hrvt2 }
+        : prev,
+    )
+  }, [r.now, r.phase, r.settling, r.timed])
+
+  // Announce each new message once (voice + vibration).
+  const enough = progress.hrvt2 ? 'run.enough2' : progress.hrvt1 ? (info.mode === 'submax' ? 'run.enough1Submax' : 'run.enough1Full') : null
+  const announced = useRef<string | null>(null)
+  useEffect(() => {
+    if (!enough || announced.current === enough) return
+    announced.current = enough
+    say(t(enough), speechLang)
+    buzz([300, 100, 300])
+  }, [enough, t, speechLang])
+
+  function confirmStop(): boolean {
+    if (!progress.hrvt1) return window.confirm(t('run.confirmEarly1'))
+    if (info.mode === 'full' && !progress.hrvt2) return window.confirm(t('run.confirmEarly2'))
+    return window.confirm(t('record.confirmStop'))
+  }
 
   function toggleVoice(on: boolean) {
     setVoiceState(on)
@@ -484,6 +519,12 @@ function GuidedRun(props: {
         </>
       )}
 
+      {enough ? (
+        <div className="enough" role="status">
+          <p>✅ {t(enough!)}</p>
+          <small>{t('run.enoughNote')}</small>
+        </div>
+      ) : null}
       <Stats r={r} />
       <p className="hint">{t(info.mode === 'submax' ? 'run.rpeSubmax' : 'run.rpeFull')}</p>
 
@@ -496,7 +537,7 @@ function GuidedRun(props: {
       {!r.connected && <p className="note">⚠️ {t('record.stripLost')}</p>}
       {!isWakeLockSupported() && <p className="note">⚠️ {t('record.noWakeLock')}</p>}
 
-      <button className="danger big" onClick={() => window.confirm(t('record.confirmStop')) && r.stop()}>
+      <button className="danger big" onClick={() => confirmStop() && r.stop()}>
         {t('record.stop')}
       </button>
       <details className="symptoms">

@@ -11,6 +11,7 @@ export * from './dfa'
 export * from './windows'
 export * from './thresholds'
 export * from './live'
+export * from './progress'
 
 export interface AnalysisOptions extends WindowOptions, ThresholdOptions {}
 

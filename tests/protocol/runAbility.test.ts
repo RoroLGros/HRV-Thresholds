@@ -10,6 +10,13 @@ describe('runner without a known time', () => {
     expect(new Set(starts).size).toBe(ABILITIES.length)
   })
 
+  it('gives the first steps chosen from the literature', () => {
+    for (const modality of ['treadmill', 'outdoor'] as const) {
+      const starts = ABILITIES.map((runAbility) => suggestProtocol({ modality, runAbility })!.start)
+      expect(starts).toEqual([3.9, 4.5, 6, 7, 7.5])
+    }
+  })
+
   it('starts at a walk or slow jog and reaches the expected zone in 8 to 16 min', () => {
     for (const modality of ['treadmill', 'outdoor'] as const) {
       for (const runAbility of ABILITIES) {

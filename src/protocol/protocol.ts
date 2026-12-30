@@ -97,8 +97,9 @@ export const paceOf = (kmh: number) => 3600 / kmh
 /**
  * Threshold-zone speed (km/h) guessed from what the person can do. Rough design
  * defaults, low on purpose: too low only makes the test longer, too high starts too hard.
+ * First step = 60 %: 3.9, 4.5, 6, 7 and 7.5 km/h (sources: docs/hrvt-protocol-speeds.md).
  */
-const ABILITY_ANCHOR: Record<RunAbility, number> = { none: 6.5, breaks: 7.5, steady: 9, regular: 10.5, training: 12.5 }
+const ABILITY_ANCHOR: Record<RunAbility, number> = { none: 6.5, breaks: 7.5, steady: 10, regular: 11.7, training: 12.5 }
 
 /** Expected threshold-zone speed for runners (km/h), from a 5k or 10k time, else from ability. */
 export function runAnchor(p: Profile): number | undefined {

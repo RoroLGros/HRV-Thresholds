@@ -7,10 +7,10 @@ import { syntheticRamp } from '../core/demo'
 import { parseRRText, RRParseError } from '../import/rrFile'
 import { missedBeatTimes, timeBeats } from '../record/timing'
 import type { Session, TestInfo } from '../record/storage'
-import { stageAt } from '../protocol/protocol'
+import { stageAt, type SpeedUnit } from '../protocol/protocol'
 import { LangContext, useT, type MessageKey } from '../i18n'
 import { Alpha1Chart, type ChartPoint } from './charts/Alpha1Chart'
-import { useUnits } from './format'
+import { ANALYSE_UNIT_KEY, loadAnalyseUnit, UNIT_LABEL, useUnits } from './format'
 
 interface Loaded {
   name: string
@@ -49,6 +49,7 @@ export function AnalyseScreen({ session }: { session?: Session | null }) {
     return { name: session.name, simulated: false, analysis: analyseBeats(beats, {}, missedBeatTimes(gaps)), test: session.test }
   })
   const units = useUnits()
+  const [speedUnit, setSpeedUnit] = useState<SpeedUnit>(loadAnalyseUnit)
   const [error, setError] = useState<MessageKey | null>(null)
   const [bounds, setBounds] = useState<{ startT: number; endT: number } | null>(null)
 
@@ -90,11 +91,18 @@ export function AnalyseScreen({ session }: { session?: Session | null }) {
   const hrPoints: ChartPoint[] = valid.map((w) => ({ x: w.hr, y: w.alpha1, inFit: inFit(w.t), tooltip: tooltip(w) }))
   const timePoints: ChartPoint[] = valid.map((w) => ({ x: w.t, y: w.alpha1, inFit: inFit(w.t), tooltip: tooltip(w) }))
 
+  function changeUnit(unit: SpeedUnit) {
+    localStorage.setItem(ANALYSE_UNIT_KEY, unit)
+    setSpeedUnit(unit)
+  }
+  const hasSpeed = !!loaded?.test && loaded.test.protocol.modality !== 'bike'
+  const testUnit = loaded?.test?.protocol.speedUnit ?? 'kmh'
+
   // Speed / power of the ramp at the moment of a threshold (guided tests only).
   const rampAt = (tt: number) => {
     if (!loaded?.test) return null
     const st = stageAt(loaded.test.protocol, tt)
-    return st.phase === 'ramp' ? units.target(st.target) : null
+    return st.phase === 'ramp' ? units.target(st.target, speedUnit) : null
   }
   const cautions = loaded?.test?.cautions ?? []
   const blocked = cautions.includes('rhythm')
@@ -155,6 +163,22 @@ export function AnalyseScreen({ session }: { session?: Session | null }) {
             </div>
           </section>
           {loaded.test && (th.hrvt1 || th.hrvt2) && <p className="hint">{t('analyse.rampNote')}</p>}
+          {hasSpeed && (
+            <>
+              <label className="field">
+                {t('analyse.speedUnit')}
+                <select value={speedUnit} onChange={(e) => changeUnit(e.target.value as SpeedUnit)}>
+                  <option value="kmh">{UNIT_LABEL.kmh}</option>
+                  <option value="mph">{UNIT_LABEL.mph}</option>
+                </select>
+              </label>
+              {testUnit !== speedUnit && (
+                <p className="hint">
+                  {t('analyse.converted')} {UNIT_LABEL[testUnit]}.
+                </p>
+              )}
+            </>
+          )}
 
           {th.fitHr && (
             <p className="fit-info">

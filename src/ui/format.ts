@@ -1,25 +1,37 @@
 // Formatting helpers and preference keys shared by the recording screens.
 
 import { useContext } from 'react'
-import type { Protocol, Target } from '../protocol/protocol'
+import { toUnit, type Protocol, type SpeedUnit, type Target } from '../protocol/protocol'
 import { LangContext } from '../i18n'
 
 export const LIVE_PREF = 'hrv-seuils.liveAlpha1'
+
+/** Unit of the treadmill, chosen on the protocol screen. */
+export const SPEED_UNIT_KEY = 'hrv-seuils.speedUnit'
+/** Unit used to show every test on the Analyse screen. */
+export const ANALYSE_UNIT_KEY = 'hrv-seuils.analyseUnit'
+
+/** Analyse screen unit: the person's choice there, else their treadmill's unit, else km/h. */
+export const loadAnalyseUnit = (): SpeedUnit =>
+  (localStorage.getItem(ANALYSE_UNIT_KEY) ?? localStorage.getItem(SPEED_UNIT_KEY)) === 'mph' ? 'mph' : 'kmh'
+
+export const UNIT_LABEL: Record<SpeedUnit, string> = { kmh: 'km/h', mph: 'mph' }
 
 export const formatTime = (s: number) => {
   const m = Math.floor(s / 60)
   return `${m}:${String(Math.floor(s - m * 60)).padStart(2, '0')}`
 }
 
-/** Number formats for targets (km/h, W, %) in the current language. */
+/** Number formats for targets (km/h or mph, W, %) in the current language. */
 export function useUnits() {
   const lang = useContext(LangContext)
   const loc = lang === 'fr' ? 'fr-CA' : 'en-CA'
   const n1 = new Intl.NumberFormat(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const n0 = new Intl.NumberFormat(loc, { maximumFractionDigits: 0 })
-  const value = (p: Protocol, v: number) => (p.modality === 'bike' ? `${n0.format(v)} W` : `${n1.format(v)} km/h`)
-  const target = (x: Target) =>
-    [x.power !== undefined && `${n0.format(x.power)} W`, x.speed !== undefined && `${n1.format(x.speed)} km/h`, x.grade !== undefined && `${n0.format(x.grade)} %`]
+  const speed = (kmh: number, unit: SpeedUnit = 'kmh') => `${n1.format(toUnit(kmh, unit))} ${UNIT_LABEL[unit]}`
+  const value = (p: Protocol, v: number) => (p.modality === 'bike' ? `${n0.format(v)} W` : speed(v, p.speedUnit))
+  const target = (x: Target, unit?: SpeedUnit) =>
+    [x.power !== undefined && `${n0.format(x.power)} W`, x.speed !== undefined && speed(x.speed, unit), x.grade !== undefined && `${n0.format(x.grade)} %`]
       .filter(Boolean)
       .join(' · ')
   return { n1, n0, value, target }

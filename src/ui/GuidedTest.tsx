@@ -5,15 +5,20 @@ import { useContext, useEffect, useRef, useState } from 'react'
 import {
   expectedRampSec,
   formatDuration,
+  fromUnit,
   paceOf,
   parseDuration,
   sanitize,
   stageAt,
   suggestProtocol,
+  toUnit,
+  withSpeedUnit,
   type Level,
   type Modality,
   type Profile,
   type Protocol,
+  type RunAbility,
+  type SpeedUnit,
   type Target,
 } from '../protocol/protocol'
 import { assess, emptyHealth, emptyReadiness, type HealthAnswers, type Readiness } from '../protocol/screening'
@@ -25,7 +30,7 @@ import { isWakeLockSupported } from '../record/wakeLock'
 import type { Session, TestInfo } from '../record/storage'
 import { LangContext, useT, type Lang, type MessageKey } from '../i18n'
 import { DoneView, LiveBox, LiveSwitch, Stats } from './recordParts'
-import { formatTime, LIVE_PREF, useUnits } from './format'
+import { formatTime, LIVE_PREF, SPEED_UNIT_KEY, UNIT_LABEL, useUnits } from './format'
 
 const PROFILE_KEY = 'hrv-seuils.profile'
 const VOICE_KEY = 'hrv-seuils.voice'
@@ -38,13 +43,16 @@ interface ProfileForm {
   modality: Modality
   birthYear: string
   weight: string
+  /** Runners: do they know a recent 5k or 10k time? */
+  knowsTime: boolean
+  ability: RunAbility | ''
   t5k: string
   t10k: string
   ftp: string
   level: Level | ''
 }
 
-const emptyForm: ProfileForm = { modality: 'treadmill', birthYear: '', weight: '', t5k: '', t10k: '', ftp: '', level: '' }
+const emptyForm: ProfileForm = { modality: 'treadmill', birthYear: '', weight: '', knowsTime: true, ability: '', t5k: '', t10k: '', ftp: '', level: '' }
 
 function loadForm(): ProfileForm {
   try {
@@ -64,14 +72,16 @@ function toProfile(f: ProfileForm): Profile {
     modality: f.modality,
     birthYear: num(f.birthYear),
     weightKg: num(f.weight),
-    time5k: parseDuration(f.t5k),
-    time10k: parseDuration(f.t10k),
+    time5k: f.knowsTime ? parseDuration(f.t5k) : undefined,
+    time10k: f.knowsTime ? parseDuration(f.t10k) : undefined,
+    runAbility: f.knowsTime ? undefined : f.ability || undefined,
     ftp: num(f.ftp),
     level: f.level || undefined,
   }
 }
 
 const MODALITIES: Modality[] = ['treadmill', 'outdoor', 'bike', 'walk']
+const ABILITIES: RunAbility[] = ['none', 'breaks', 'steady', 'regular', 'training']
 const LEVELS: Level[] = ['untrained', 'recreational', 'trained']
 
 type Step = 'profile' | 'health' | 'ready' | 'protocol' | 'run'
@@ -96,7 +106,10 @@ export function GuidedTest({ onAnalyse, onBack }: { onAnalyse: (s: Session) => v
 
   function toProtocol() {
     localStorage.setItem(PROFILE_KEY, JSON.stringify(form))
-    setProtocol(suggestProtocol(profile))
+    const suggested = suggestProtocol(profile)
+    const onTreadmill = profile.modality === 'treadmill' || profile.modality === 'walk'
+    const mph = onTreadmill && localStorage.getItem(SPEED_UNIT_KEY) === 'mph'
+    setProtocol(suggested && mph ? withSpeedUnit(suggested, 'mph') : suggested)
     setStep('protocol')
   }
 
@@ -170,7 +183,7 @@ function ProfileStep({ form, setForm, onNext }: { form: ProfileForm; setForm: (f
   const p = toProfile(form)
   const badTime = (s: string) => s.trim() !== '' && parseDuration(s) === undefined
   const missing =
-    (runner && !p.time5k && !p.time10k) || (form.modality === 'bike' && !p.ftp && (!p.weightKg || !p.level))
+    (runner && !p.time5k && !p.time10k && !p.runAbility) || (form.modality === 'bike' && !p.ftp && (!p.weightKg || !p.level))
 
   return (
     <section className="form">
@@ -191,6 +204,42 @@ function ProfileStep({ form, setForm, onNext }: { form: ProfileForm; setForm: (f
       </label>
 
       {runner && (
+        <fieldset>
+          <legend>{t('guided.knowsTime')}</legend>
+          <label className="choice">
+            <input type="radio" name="knowsTime" checked={form.knowsTime} onChange={() => setForm({ ...form, knowsTime: true })} />
+            {t('guided.knowsTimeYes')}
+          </label>
+          <label className="choice">
+            <input type="radio" name="knowsTime" checked={!form.knowsTime} onChange={() => setForm({ ...form, knowsTime: false })} />
+            {t('guided.knowsTimeNo')}
+          </label>
+        </fieldset>
+      )}
+
+      {runner && !form.knowsTime && (
+        <>
+          <fieldset>
+            <legend>{t('guided.ability')}</legend>
+            <small className="hint">{t('guided.abilityHint')}</small>
+            {ABILITIES.map((a) => (
+              <label key={a} className="choice">
+                <input type="radio" name="ability" checked={form.ability === a} onChange={() => setForm({ ...form, ability: a })} />
+                {t(`ability.${a}`)}
+              </label>
+            ))}
+          </fieldset>
+          {form.ability === 'none' && (
+            <>
+              <p className="note">ℹ️ {t('guided.walkInstead')}</p>
+              <button onClick={() => setForm({ ...form, modality: 'walk' })}>{t('guided.switchToWalk')}</button>
+            </>
+          )}
+          <small className="hint">{t('guided.abilityNote')}</small>
+        </>
+      )}
+
+      {runner && form.knowsTime && (
         <>
           <label className="field">
             {t('guided.time5k')}
@@ -232,7 +281,7 @@ function ProfileStep({ form, setForm, onNext }: { form: ProfileForm; setForm: (f
       )}
 
       {form.modality === 'walk' && <small className="hint">{t('guided.walkHint')}</small>}
-      {missing && runner && <p className="note">{t('guided.needTime')}</p>}
+      {missing && runner && <p className="note">{t(form.knowsTime ? 'guided.needTime' : 'guided.needAbility')}</p>}
 
       <button className="primary big" disabled={missing} onClick={onNext}>{t('guided.next')}</button>
       <small className="hint">{t('guided.profilePrivate')}</small>
@@ -324,6 +373,8 @@ function ProtocolStep(props: {
   const t = useT()
   const u = useUnits()
   const { protocol: p, setProtocol, connected } = props
+  // Last unit change: switching straight back restores the exact values (no rounding drift).
+  const lastSwitch = useRef<{ from: Protocol; to: Protocol } | null>(null)
 
   if (!p) {
     return (
@@ -333,8 +384,21 @@ function ProtocolStep(props: {
       </section>
     )
   }
-  const unit = p.modality === 'bike' ? 'W' : 'km/h'
+  const speedUnit = p.speedUnit ?? 'kmh'
+  const unit = p.modality === 'bike' ? 'W' : UNIT_LABEL[speedUnit]
   const upd = (k: keyof Protocol) => (v: number) => setProtocol({ ...p, [k]: v })
+  // Speeds are stored in km/h but typed in the treadmill's unit (power is left as is).
+  const shown = (v: number) => (p.modality === 'bike' ? v : Math.round(toUnit(v, speedUnit) * 1000) / 1000)
+  const updTarget = (k: 'warmupTarget' | 'start' | 'increment') => (v: number) =>
+    upd(k)(p.modality === 'bike' ? v : fromUnit(v, speedUnit))
+  function changeUnit(next: SpeedUnit) {
+    if (!p || next === speedUnit) return
+    localStorage.setItem(SPEED_UNIT_KEY, next)
+    const last = lastSwitch.current
+    const to = last?.to === p ? last.from : withSpeedUnit(p, next)
+    lastSwitch.current = { from: p, to }
+    setProtocol(to)
+  }
   const ramp = expectedRampSec(sanitize(p))
   const runner = p.modality === 'treadmill' || p.modality === 'outdoor'
 
@@ -343,11 +407,21 @@ function ProtocolStep(props: {
       <h2>{t(`modality.${p.modality}` as MessageKey)}</h2>
       <p className="hint">{t('protocol.suggestion')}</p>
 
+      {(p.modality === 'treadmill' || p.modality === 'walk') && (
+        <label className="field">
+          {t('protocol.speedUnit')}
+          <select value={speedUnit} onChange={(e) => changeUnit(e.target.value as SpeedUnit)}>
+            <option value="kmh">{UNIT_LABEL.kmh}</option>
+            <option value="mph">{UNIT_LABEL.mph}</option>
+          </select>
+        </label>
+      )}
+
       <div className="grid2">
         <NumberField label={`${t('protocol.warmupMin')}`} value={p.warmupSec / 60} step={1} onChange={(v) => setProtocol({ ...p, warmupSec: v * 60 })} />
-        <NumberField label={`${t('protocol.warmupTarget')} (${unit})`} value={p.warmupTarget} step={p.modality === 'bike' ? 5 : 0.1} onChange={upd('warmupTarget')} />
-        <NumberField label={`${t(p.modality === 'walk' ? 'protocol.walkSpeed' : 'protocol.start')} (${unit})`} value={p.start} step={p.modality === 'bike' ? 5 : 0.1} onChange={upd('start')} />
-        <NumberField label={`${t(p.modality === 'walk' ? 'protocol.walkIncrement' : 'protocol.increment')} (${unit})`} value={p.increment} step={p.modality === 'bike' ? 1 : 0.1} onChange={upd('increment')} />
+        <NumberField label={`${t('protocol.warmupTarget')} (${unit})`} value={shown(p.warmupTarget)} step={p.modality === 'bike' ? 5 : 0.1} onChange={updTarget('warmupTarget')} />
+        <NumberField label={`${t(p.modality === 'walk' ? 'protocol.walkSpeed' : 'protocol.start')} (${unit})`} value={shown(p.start)} step={p.modality === 'bike' ? 5 : 0.1} onChange={updTarget('start')} />
+        <NumberField label={`${t(p.modality === 'walk' ? 'protocol.walkIncrement' : 'protocol.increment')} (${unit})`} value={shown(p.increment)} step={p.modality === 'bike' ? 1 : 0.1} onChange={updTarget('increment')} />
         <label className="field">
           {t('protocol.stepDuration')}
           <select value={p.stepSec} onChange={(e) => upd('stepSec')(Number(e.target.value))}>
@@ -440,7 +514,7 @@ function GuidedRun(props: {
     if (key !== lastStage.current) {
       lastStage.current = key
       const name = stage.phase === 'warmup' ? t('run.warmup') : `${t('run.step')} ${stage.step}`
-      say(`${name}. ${spoken(stage.target, u, t)}`, speechLang)
+      say(`${name}. ${spoken(stage.target, p.speedUnit, u, t)}`, speechLang)
       buzz([200, 100, 200])
     } else if (stage.remaining <= 10 && warned.current !== key) {
       warned.current = key
@@ -509,12 +583,12 @@ function GuidedRun(props: {
           <p className="stage-name">
             {stage.phase === 'warmup' ? t('run.warmup') : `${t('run.step')} ${stage.step}`} · {t('run.left')} {formatTime(stage.remaining)}
           </p>
-          <p className="target" aria-live="polite">{u.target(stage.target)}</p>
+          <p className="target" aria-live="polite">{u.target(stage.target, p.speedUnit)}</p>
           {(p.modality === 'treadmill' || p.modality === 'outdoor') && stage.target.speed && (
             <p className="pace">{formatDuration(paceOf(stage.target.speed))} /km</p>
           )}
           <p className="hint">
-            {t('run.next')} {u.target(stage.next)} · {t('run.total')} {formatTime(r.elapsed)}
+            {t('run.next')} {u.target(stage.next, p.speedUnit)} · {t('run.total')} {formatTime(r.elapsed)}
           </p>
         </>
       )}
@@ -558,10 +632,10 @@ function GuidedRun(props: {
   )
 }
 
-function spoken(x: Target, u: ReturnType<typeof useUnits>, t: (k: MessageKey) => string): string {
+function spoken(x: Target, unit: SpeedUnit = 'kmh', u: ReturnType<typeof useUnits>, t: (k: MessageKey) => string): string {
   const parts: string[] = []
   if (x.power !== undefined) parts.push(`${u.n0.format(x.power)} ${t('voice.watts')}`)
-  if (x.speed !== undefined) parts.push(`${u.n1.format(x.speed)} ${t('voice.kmh')}`)
+  if (x.speed !== undefined) parts.push(`${u.n1.format(toUnit(x.speed, unit))} ${t(`voice.${unit}`)}`)
   if (x.grade !== undefined && x.grade > 0) parts.push(`${t('voice.grade')} ${u.n0.format(x.grade)} ${t('voice.percent')}`)
   return parts.join(', ')
 }

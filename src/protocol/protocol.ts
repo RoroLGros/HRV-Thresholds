@@ -12,6 +12,12 @@
 export type Modality = 'treadmill' | 'outdoor' | 'bike' | 'walk'
 export type Level = 'untrained' | 'recreational' | 'trained'
 
+/** What a runner without a known time can do now, from least to most trained. */
+export type RunAbility = 'none' | 'breaks' | 'steady' | 'regular' | 'training'
+
+/** Unit shown on the treadmill. Speeds are always stored in km/h. */
+export type SpeedUnit = 'kmh' | 'mph'
+
 export interface Profile {
   modality: Modality
   birthYear?: number
@@ -20,6 +26,8 @@ export interface Profile {
   /** Recent race or time-trial times, in seconds. */
   time5k?: number
   time10k?: number
+  /** Used only when there is no 5k or 10k time. */
+  runAbility?: RunAbility
   ftp?: number
   level?: Level
 }
@@ -39,6 +47,8 @@ export interface Protocol {
   maxGrade?: number
   /** Expected threshold zone (≈ HRVT2) from the profile; used only for the expected duration. */
   anchor?: number
+  /** Treadmill unit: speeds fall on 0.1 steps of this unit. Absent = km/h. */
+  speedUnit?: SpeedUnit
 }
 
 export interface Target {
@@ -53,6 +63,13 @@ export interface Target {
 export const MAX_STEP_SEC = 120
 
 const round1 = (x: number) => Math.round(x * 10) / 10
+const KM_PER_MILE = 1.609344
+/** km/h → the given unit. */
+export const toUnit = (kmh: number, unit: SpeedUnit = 'kmh') => (unit === 'mph' ? kmh / KM_PER_MILE : kmh)
+/** The given unit → km/h. */
+export const fromUnit = (v: number, unit: SpeedUnit = 'kmh') => (unit === 'mph' ? v * KM_PER_MILE : v)
+/** Rounds a speed (km/h) to what the treadmill can be set to: 0.1 of its unit. */
+const roundSpeed = (kmh: number, unit?: SpeedUnit) => fromUnit(round1(toUnit(kmh, unit)), unit)
 const round5 = (x: number) => Math.round(x / 5) * 5
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 
@@ -65,10 +82,11 @@ export function parseDuration(text: string): number | undefined {
   return sec > 0 ? sec : undefined
 }
 
-export function formatDuration(sec: number): string {
+export function formatDuration(seconds: number): string {
+  const sec = Math.round(seconds)
   const h = Math.floor(sec / 3600)
   const m = Math.floor((sec % 3600) / 60)
-  const s = Math.round(sec % 60)
+  const s = sec % 60
   const mm = h ? String(m).padStart(2, '0') : String(m)
   return `${h ? `${h}:` : ''}${mm}:${String(s).padStart(2, '0')}`
 }
@@ -76,10 +94,17 @@ export function formatDuration(sec: number): string {
 /** Speed (km/h) → pace (s per km). */
 export const paceOf = (kmh: number) => 3600 / kmh
 
-/** Expected threshold-zone speed for runners (km/h), from a 5k or 10k time. */
+/**
+ * Threshold-zone speed (km/h) guessed from what the person can do. Rough design
+ * defaults, low on purpose: too low only makes the test longer, too high starts too hard.
+ */
+const ABILITY_ANCHOR: Record<RunAbility, number> = { none: 6.5, breaks: 7.5, steady: 9, regular: 10.5, training: 12.5 }
+
+/** Expected threshold-zone speed for runners (km/h), from a 5k or 10k time, else from ability. */
 export function runAnchor(p: Profile): number | undefined {
   if (p.time5k) return (5 / (p.time5k / 3600)) * 0.92
   if (p.time10k) return (10 / (p.time10k / 3600)) * 0.97
+  if (p.runAbility) return ABILITY_ANCHOR[p.runAbility]
   return undefined
 }
 
@@ -151,16 +176,28 @@ export function suggestProtocol(p: Profile): Protocol | null {
   }
 }
 
+/** Changes the treadmill unit, moving the speeds to 0.1 steps of the new unit. */
+export function withSpeedUnit(p: Protocol, unit: SpeedUnit): Protocol {
+  if (p.modality === 'bike' || (p.speedUnit ?? 'kmh') === unit) return p
+  return {
+    ...p,
+    speedUnit: unit,
+    warmupTarget: roundSpeed(p.warmupTarget, unit),
+    start: roundSpeed(p.start, unit),
+    increment: Math.max(fromUnit(0.1, unit), roundSpeed(p.increment, unit)),
+  }
+}
+
 /** Target of ramp step k (0 = first step after the warm-up). */
 export function stepTarget(p: Protocol, k: number): Target {
   if (p.modality === 'bike') return { power: p.start + k * p.increment }
   if (p.modality === 'walk') {
     const gradeSteps = Math.floor((p.maxGrade ?? 12) / (p.grade ?? 1))
     const grade = Math.min((k + 1) * (p.grade ?? 1), p.maxGrade ?? 12)
-    const speed = round1(p.start + Math.max(0, k + 1 - gradeSteps) * p.increment)
+    const speed = roundSpeed(p.start + Math.max(0, k + 1 - gradeSteps) * p.increment, p.speedUnit)
     return { speed, grade }
   }
-  return { speed: round1(p.start + k * p.increment), ...(p.grade !== undefined ? { grade: p.grade } : {}) }
+  return { speed: roundSpeed(p.start + k * p.increment, p.speedUnit), ...(p.grade !== undefined ? { grade: p.grade } : {}) }
 }
 
 export function warmupTarget(p: Protocol): Target {

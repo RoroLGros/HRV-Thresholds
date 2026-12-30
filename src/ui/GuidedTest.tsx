@@ -31,6 +31,7 @@ import type { Session, TestInfo } from '../record/storage'
 import { LangContext, useT, type Lang, type MessageKey } from '../i18n'
 import { DoneView, LiveBox, LiveSwitch, Stats } from './recordParts'
 import { formatTime, LIVE_PREF, SPEED_UNIT_KEY, UNIT_LABEL, useUnits } from './format'
+import { SpeedUnitSelect } from './SpeedUnitSelect'
 
 const PROFILE_KEY = 'hrv-seuils.profile'
 const VOICE_KEY = 'hrv-seuils.voice'
@@ -408,13 +409,7 @@ function ProtocolStep(props: {
       <p className="hint">{t('protocol.suggestion')}</p>
 
       {(p.modality === 'treadmill' || p.modality === 'walk') && (
-        <label className="field">
-          {t('protocol.speedUnit')}
-          <select value={speedUnit} onChange={(e) => changeUnit(e.target.value as SpeedUnit)}>
-            <option value="kmh">{UNIT_LABEL.kmh}</option>
-            <option value="mph">{UNIT_LABEL.mph}</option>
-          </select>
-        </label>
+        <SpeedUnitSelect label={t('protocol.speedUnit')} value={speedUnit} onChange={changeUnit} />
       )}
 
       <div className="grid2">

@@ -275,3 +275,17 @@ button.link.back { align-self: flex-start; }
 .run .hint { text-align: center; }
 .grid2 > * { min-width: 0; }
 .field input, .field select { width: 100%; box-sizing: border-box; min-height: 2.6rem; }
+
+/* ---------- Compare ---------- */
+.compare > * + *, .compare-bar { margin-top: 0.9rem; }
+.compare h2 { margin-bottom: 0; }
+.compare-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.compare-bar p { margin: 0; }
+.compare-bar button { flex-shrink: 0; }
+.table-scroll { overflow-x: auto; }
+.compare table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.compare th, .compare td { padding: 0.45rem 0.5rem; text-align: right; border-bottom: 1px solid var(--border); vertical-align: top; }
+.compare thead th { min-width: 6.5rem; }
+.compare thead small { display: block; color: var(--muted); font-weight: 400; }
+.compare tbody th { text-align: left; font-weight: 400; color: var(--muted); }
+.compare tbody th.group { padding-top: 0.9rem; font-weight: 600; color: var(--text); }

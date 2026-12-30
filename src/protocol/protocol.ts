@@ -226,6 +226,12 @@ export function stageAt(p: Protocol, elapsedSec: number): Stage {
   return { phase: 'ramp', step: k + 1, target: stepTarget(p, k), next: stepTarget(p, k + 1), remaining }
 }
 
+/** Speed / grade / power of the ramp at a moment of the test, or null during the warm-up. */
+export function rampTargetAt(p: Protocol, elapsedSec: number): Target | null {
+  const st = stageAt(p, elapsedSec)
+  return st.phase === 'ramp' ? st.target : null
+}
+
 /** Expected ramp time (s) to reach the anchor, if there is one. */
 export function expectedRampSec(p: Protocol): number | undefined {
   if (!p.anchor || p.increment <= 0) return undefined

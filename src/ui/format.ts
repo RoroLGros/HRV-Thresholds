@@ -2,18 +2,32 @@
 
 import { useContext } from 'react'
 import { toUnit, type Protocol, type SpeedUnit, type Target } from '../protocol/protocol'
-import { LangContext } from '../i18n'
+import type { ThresholdFlag } from '../core'
+import { LangContext, type MessageKey } from '../i18n'
 
 export const LIVE_PREF = 'hrv-seuils.liveAlpha1'
 
 /** Unit of the treadmill, chosen on the protocol screen. */
 export const SPEED_UNIT_KEY = 'hrv-seuils.speedUnit'
-/** Unit used to show every test on the Analyse screen. */
-export const ANALYSE_UNIT_KEY = 'hrv-seuils.analyseUnit'
+/** Unit used to show every test on the Analyse and Compare screens. */
+const ANALYSE_UNIT_KEY = 'hrv-seuils.analyseUnit'
 
 /** Analyse screen unit: the person's choice there, else their treadmill's unit, else km/h. */
 export const loadAnalyseUnit = (): SpeedUnit =>
   (localStorage.getItem(ANALYSE_UNIT_KEY) ?? localStorage.getItem(SPEED_UNIT_KEY)) === 'mph' ? 'mph' : 'kmh'
+
+export const saveAnalyseUnit = (unit: SpeedUnit) => localStorage.setItem(ANALYSE_UNIT_KEY, unit)
+
+export const FLAG_MESSAGES: Record<ThresholdFlag, MessageKey> = {
+  too_few_windows: 'flag.too_few_windows',
+  starts_low: 'flag.starts_low',
+  never_reached_hrvt2: 'flag.never_reached_hrvt2',
+  hrvt2_extrapolated: 'flag.hrvt2_extrapolated',
+  no_decline: 'flag.no_decline',
+  poor_fit: 'flag.poor_fit',
+  high_artifacts: 'flag.high_artifacts',
+  manual_bounds: 'flag.manual_bounds',
+}
 
 export const UNIT_LABEL: Record<SpeedUnit, string> = { kmh: 'km/h', mph: 'mph' }
 

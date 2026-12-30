@@ -1,9 +1,11 @@
-// List of recordings saved on this device: analyse, download (RR .txt) or delete.
+// List of recordings saved on this device: analyse, compare, download (RR .txt) or delete.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { copyText, deleteSession, exportFile, listSessions, stamp, type Session } from '../record/storage'
 import { rrToText, timeBeats } from '../record/timing'
+import { MAX_COMPARED } from '../record/compare'
 import { useT } from '../i18n'
+import { CompareView } from './CompareView'
 
 const formatTime = (s: number) => {
   const m = Math.floor(s / 60)
@@ -15,6 +17,10 @@ export function HistoryScreen({ onAnalyse }: { onAnalyse: (s: Session) => void }
   const [sessions, setSessions] = useState<Session[] | null>(null)
   const [message, setMessage] = useState<{ id: string; text: string } | null>(null)
 
+  const [picked, setPicked] = useState<string[]>([])
+  const [comparing, setComparing] = useState(false)
+  const chosen = useMemo(() => (sessions ?? []).filter((s) => picked.includes(s.id)), [sessions, picked])
+
   const refresh = () => listSessions().then(setSessions, () => setSessions([]))
   useEffect(() => {
     void refresh()
@@ -23,7 +29,18 @@ export function HistoryScreen({ onAnalyse }: { onAnalyse: (s: Session) => void }
   if (sessions === null) return null
   if (sessions.length === 0) return <p>{t('history.empty')}</p>
 
+  if (comparing) return <CompareView sessions={chosen} onBack={() => setComparing(false)} />
+
   return (
+    <>
+    {sessions.length > 1 && (
+      <div className="compare-bar">
+        <p className="hint">{t('compare.pick')}</p>
+        <button className="primary" disabled={chosen.length < 2} onClick={() => setComparing(true)}>
+          {t('compare.button')} ({chosen.length})
+        </button>
+      </div>
+    )}
     <ul className="history">
       {sessions.map((s) => {
         const duration = (s.packets[s.packets.length - 1]?.at ?? 0) / 1000
@@ -36,6 +53,17 @@ export function HistoryScreen({ onAnalyse }: { onAnalyse: (s: Session) => void }
                 {!s.finished && <> · {t('history.interrupted')}</>}
               </small>
             </div>
+            {sessions.length > 1 && (
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={picked.includes(s.id)}
+                  disabled={!picked.includes(s.id) && picked.length >= MAX_COMPARED}
+                  onChange={(e) => setPicked(e.target.checked ? [...picked, s.id] : picked.filter((id) => id !== s.id))}
+                />
+                {t('compare.select')}
+              </label>
+            )}
             <div className="actions">
               <button onClick={() => onAnalyse(s)}>{t('record.analyse')}</button>
               <button onClick={() => void exportFile(`rr_${stamp(s.startedAt)}.txt`, rrToText(timeBeats(s.packets).beats))}>
@@ -54,6 +82,7 @@ export function HistoryScreen({ onAnalyse }: { onAnalyse: (s: Session) => void }
                 onClick={async () => {
                   if (!window.confirm(t('history.confirmDelete'))) return
                   await deleteSession(s.id)
+                  setPicked((ids) => ids.filter((id) => id !== s.id))
                   void refresh()
                 }}
               >
@@ -65,5 +94,6 @@ export function HistoryScreen({ onAnalyse }: { onAnalyse: (s: Session) => void }
         )
       })}
     </ul>
+    </>
   )
 }

@@ -2,15 +2,16 @@
 // see the alpha1 curves, the suggested HRVT1/HRVT2, and adjust the fitted segment.
 
 import { useContext, useMemo, useState, type DragEvent } from 'react'
-import { analyseBeats, analyseRR, findThresholds, HRVT1_ALPHA, HRVT2_ALPHA, WARN_ARTIFACT_PCT, type Analysis, type ThresholdFlag } from '../core'
+import { analyseBeats, analyseRR, findThresholds, HRVT1_ALPHA, HRVT2_ALPHA, WARN_ARTIFACT_PCT, type Analysis } from '../core'
 import { syntheticRamp } from '../core/demo'
 import { parseRRText, RRParseError } from '../import/rrFile'
 import { missedBeatTimes, timeBeats } from '../record/timing'
 import type { Session, TestInfo } from '../record/storage'
-import { stageAt, type SpeedUnit } from '../protocol/protocol'
+import { rampTargetAt, type SpeedUnit } from '../protocol/protocol'
 import { LangContext, useT, type MessageKey } from '../i18n'
 import { Alpha1Chart, type ChartPoint } from './charts/Alpha1Chart'
-import { ANALYSE_UNIT_KEY, loadAnalyseUnit, UNIT_LABEL, useUnits } from './format'
+import { FLAG_MESSAGES, loadAnalyseUnit, saveAnalyseUnit, UNIT_LABEL, useUnits } from './format'
+import { SpeedUnitSelect } from './SpeedUnitSelect'
 
 interface Loaded {
   name: string
@@ -23,17 +24,6 @@ interface Loaded {
 const formatTime = (s: number) => {
   const m = Math.floor(s / 60)
   return `${m}:${String(Math.round(s - m * 60)).padStart(2, '0')}`
-}
-
-const FLAG_MESSAGES: Record<ThresholdFlag, MessageKey> = {
-  too_few_windows: 'flag.too_few_windows',
-  starts_low: 'flag.starts_low',
-  never_reached_hrvt2: 'flag.never_reached_hrvt2',
-  hrvt2_extrapolated: 'flag.hrvt2_extrapolated',
-  no_decline: 'flag.no_decline',
-  poor_fit: 'flag.poor_fit',
-  high_artifacts: 'flag.high_artifacts',
-  manual_bounds: 'flag.manual_bounds',
 }
 
 export function AnalyseScreen({ session }: { session?: Session | null }) {
@@ -92,7 +82,7 @@ export function AnalyseScreen({ session }: { session?: Session | null }) {
   const timePoints: ChartPoint[] = valid.map((w) => ({ x: w.t, y: w.alpha1, inFit: inFit(w.t), tooltip: tooltip(w) }))
 
   function changeUnit(unit: SpeedUnit) {
-    localStorage.setItem(ANALYSE_UNIT_KEY, unit)
+    saveAnalyseUnit(unit)
     setSpeedUnit(unit)
   }
   const hasSpeed = !!loaded?.test && loaded.test.protocol.modality !== 'bike'
@@ -101,8 +91,8 @@ export function AnalyseScreen({ session }: { session?: Session | null }) {
   // Speed / power of the ramp at the moment of a threshold (guided tests only).
   const rampAt = (tt: number) => {
     if (!loaded?.test) return null
-    const st = stageAt(loaded.test.protocol, tt)
-    return st.phase === 'ramp' ? units.target(st.target, speedUnit) : null
+    const target = rampTargetAt(loaded.test.protocol, tt)
+    return target && units.target(target, speedUnit)
   }
   const cautions = loaded?.test?.cautions ?? []
   const blocked = cautions.includes('rhythm')
@@ -165,13 +155,7 @@ export function AnalyseScreen({ session }: { session?: Session | null }) {
           {loaded.test && (th.hrvt1 || th.hrvt2) && <p className="hint">{t('analyse.rampNote')}</p>}
           {hasSpeed && (
             <>
-              <label className="field">
-                {t('analyse.speedUnit')}
-                <select value={speedUnit} onChange={(e) => changeUnit(e.target.value as SpeedUnit)}>
-                  <option value="kmh">{UNIT_LABEL.kmh}</option>
-                  <option value="mph">{UNIT_LABEL.mph}</option>
-                </select>
-              </label>
+              <SpeedUnitSelect label={t('analyse.speedUnit')} value={speedUnit} onChange={changeUnit} />
               {testUnit !== speedUnit && (
                 <p className="hint">
                   {t('analyse.converted')} {UNIT_LABEL[testUnit]}.

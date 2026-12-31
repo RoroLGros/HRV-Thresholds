@@ -8,6 +8,9 @@
 // so this is OUR rule (documented and adjustable by the user):
 //   start = last window with alpha1 ≥ 1.0 before alpha1 drops below 0.75
 //           (or the highest alpha1 before that drop if it never reached 1.0)
+//           A drop followed by a full minute back at alpha1 ≥ 1.0 while still in the lower
+//           half of the heart rate range was noise (e.g. dry electrodes): it is skipped.
+//           At high heart rates alpha1 can spike back up: that never cancels the decline.
 //   end   = first window where the smoothed alpha1 reaches ≤ 0.45
 //           (or the lowest smoothed alpha1 if it never gets there)
 
@@ -54,6 +57,8 @@ export interface ThresholdOptions {
 }
 
 const MIN_POINTS = 6
+/** Windows in one minute (5 s step). */
+const EASY_RUN = 12
 
 export function findThresholds(windows: readonly WindowResult[], options: ThresholdOptions = {}): ThresholdResult {
   const maxArt = options.maxArtifactPct ?? MAX_ARTIFACT_PCT
@@ -79,8 +84,18 @@ export function findThresholds(windows: readonly WindowResult[], options: Thresh
     startIdx = valid.findIndex((w) => w.t >= options.bounds!.startT)
     endIdx = valid.findLastIndex((w) => w.t <= options.bounds!.endT)
   } else {
-    if (smooth[0] < HRVT1_ALPHA) flags.push('starts_low')
-    let cross = smooth.findIndex((a) => a < HRVT1_ALPHA)
+    // Last full minute at alpha1 ≥ 1.0 in the easy part: lower half of the heart rate
+    // range, before the highest heart rate (after it = recovery).
+    let peakIdx = 0
+    for (let i = 1; i < valid.length; i++) if (valid[i].hr > valid[peakIdx].hr) peakIdx = i
+    const midHr = (Math.min(...valid.map((w) => w.hr)) + valid[peakIdx].hr) / 2
+    let easyEnd = -1
+    for (let i = 0, run = 0; i <= peakIdx; i++) {
+      run = smooth[i] >= 1.0 && valid[i].hr <= midHr ? run + 1 : 0
+      if (run >= EASY_RUN) easyEnd = i
+    }
+    if (easyEnd === -1 && smooth[0] < HRVT1_ALPHA) flags.push('starts_low')
+    let cross = smooth.findIndex((a, i) => i > easyEnd && a < HRVT1_ALPHA)
     if (cross === -1) cross = smooth.length - 1
 
     startIdx = -1

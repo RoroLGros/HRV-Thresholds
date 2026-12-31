@@ -6,10 +6,15 @@ import { h10, type H10State } from '../ble/h10'
 import { liveAlpha1, HRVT1_ALPHA, HRVT2_ALPHA, type LiveValue } from '../core'
 import { Recorder } from './recorder'
 import { keepScreenOn } from './wakeLock'
+import { currentUserId } from './users'
 import { newSessionId, saveSession, stamp, type Session, type TestInfo } from './storage'
 
 export type Zone = 'below1' | 'between' | 'above2'
 const zoneOf = (a: number): Zone => (a >= HRVT1_ALPHA ? 'below1' : a >= HRVT2_ALPHA ? 'between' : 'above2')
+
+/** True while a recording is running (switching person would close it). */
+let active = false
+export const isRecording = () => active
 
 export function useRecording(liveOn: boolean) {
   const [ble, setBle] = useState<H10State>(h10.getState())
@@ -44,6 +49,7 @@ export function useRecording(liveOn: boolean) {
     const s: Session = {
       id: newSessionId(),
       name: `${namePrefix} ${stamp(r.startedAt).replace('_', ' ')}`,
+      userId: currentUserId(),
       startedAt: r.startedAt,
       updatedAt: startTime,
       finished: false,
@@ -62,7 +68,9 @@ export function useRecording(liveOn: boolean) {
     const releaseScreen = keepScreenOn()
     const tick = setInterval(() => setNow(Date.now()), 250)
     const autosave = setInterval(() => save(s, r, false), 10000)
+    active = true
     cleanup.current = () => {
+      active = false
       unsubscribe()
       releaseScreen()
       clearInterval(tick)

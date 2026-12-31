@@ -16,6 +16,8 @@ export interface TestInfo {
 export interface Session {
   id: string
   name: string
+  /** Person tested. Absent on recordings made before users existed. */
+  userId?: string
   /** Date.now() when data started being kept. */
   startedAt: number
   /** Date.now() of the last save. */

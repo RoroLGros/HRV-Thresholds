@@ -3,7 +3,9 @@ import { AnalyseScreen } from './ui/AnalyseScreen'
 import { ConnectionBadge } from './ui/ConnectionBadge'
 import { HistoryScreen } from './ui/HistoryScreen'
 import { TestScreen } from './ui/TestScreen'
+import { UserBar } from './ui/UserBar'
 import type { Session } from './record/storage'
+import { currentUserId, loadUsers, saveUsers, setCurrentUserId } from './record/users'
 import { LangContext, loadLang, saveLang, translate, type Lang, type MessageKey } from './i18n'
 
 type Screen = 'test' | 'analyse' | 'history'
@@ -18,6 +20,14 @@ export default function App() {
   const [lang, setLang] = useState<Lang>(loadLang)
   const [screen, setScreen] = useState<Screen>('test')
   const [toAnalyse, setToAnalyse] = useState<Session | null>(null)
+  const [users, setUsers] = useState(loadUsers)
+  const [userId, setUserId] = useState(currentUserId)
+  // Each person's screens start fresh: nothing of the previous one stays on screen.
+  const switchUser = (id: string) => {
+    setCurrentUserId(id)
+    setUserId(id)
+    setToAnalyse(null)
+  }
   const openInAnalyse = (s: Session) => {
     setToAnalyse(s)
     setScreen('analyse')
@@ -39,6 +49,15 @@ export default function App() {
       </header>
       <p className="tagline">{t('app.tagline')}</p>
 
+      <UserBar
+        users={users}
+        currentId={userId}
+        onUsers={(next) => {
+          saveUsers(next)
+          setUsers(next)
+        }}
+        onSwitch={switchUser}
+      />
       <ConnectionBadge />
 
       <nav>
@@ -52,10 +71,10 @@ export default function App() {
       <main>
         {/* Kept mounted (only hidden) so a recording continues while another tab is open. */}
         <div hidden={screen !== 'test'}>
-          <TestScreen onAnalyse={openInAnalyse} />
+          <TestScreen key={userId} onAnalyse={openInAnalyse} />
         </div>
-        {screen === 'analyse' && <AnalyseScreen key={toAnalyse?.id ?? 'none'} session={toAnalyse} />}
-        {screen === 'history' && <HistoryScreen onAnalyse={openInAnalyse} />}
+        {screen === 'analyse' && <AnalyseScreen key={toAnalyse?.id ?? userId} session={toAnalyse} />}
+        {screen === 'history' && <HistoryScreen key={userId} userId={userId} users={users} onAnalyse={openInAnalyse} />}
       </main>
 
       <footer>{t('disclaimer')}</footer>

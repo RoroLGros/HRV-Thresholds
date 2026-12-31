@@ -1,9 +1,10 @@
 // List of recordings saved on this device: analyse, compare, download (RR .txt) or delete.
 
 import { useEffect, useMemo, useState } from 'react'
-import { copyText, deleteSession, exportFile, listSessions, stamp, type Session } from '../record/storage'
+import { copyText, deleteSession, exportFile, listSessions, saveSession, stamp, type Session } from '../record/storage'
 import { rrToText, timeBeats } from '../record/timing'
 import { MAX_COMPARED } from '../record/compare'
+import { ownerOf, type User } from '../record/users'
 import { useT } from '../i18n'
 import { CompareView } from './CompareView'
 
@@ -12,7 +13,7 @@ const formatTime = (s: number) => {
   return `${m}:${String(Math.floor(s - m * 60)).padStart(2, '0')}`
 }
 
-export function HistoryScreen({ onAnalyse }: { onAnalyse: (s: Session) => void }) {
+export function HistoryScreen({ userId, users, onAnalyse }: { userId: string; users: User[]; onAnalyse: (s: Session) => void }) {
   const t = useT()
   const [sessions, setSessions] = useState<Session[] | null>(null)
   const [message, setMessage] = useState<{ id: string; text: string } | null>(null)
@@ -21,9 +22,10 @@ export function HistoryScreen({ onAnalyse }: { onAnalyse: (s: Session) => void }
   const [comparing, setComparing] = useState(false)
   const chosen = useMemo(() => (sessions ?? []).filter((s) => picked.includes(s.id)), [sessions, picked])
 
-  const refresh = () => listSessions().then(setSessions, () => setSessions([]))
+  const refresh = () => listSessions().then((all) => setSessions(all.filter((s) => ownerOf(s) === userId)), () => setSessions([]))
   useEffect(() => {
     void refresh()
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the parent remounts this screen for each person
   }, [])
 
   if (sessions === null) return null
@@ -62,6 +64,23 @@ export function HistoryScreen({ onAnalyse }: { onAnalyse: (s: Session) => void }
                   onChange={(e) => setPicked(e.target.checked ? [...picked, s.id] : picked.filter((id) => id !== s.id))}
                 />
                 {t('compare.select')}
+              </label>
+            )}
+            {users.length > 1 && s.finished && (
+              <label className="field">
+                {t('user.belongsTo')}
+                <select
+                  value={userId}
+                  onChange={async (e) => {
+                    await saveSession({ ...s, userId: e.target.value })
+                    setPicked((ids) => ids.filter((id) => id !== s.id))
+                    void refresh()
+                  }}
+                >
+                  {users.map((u) => (
+                    <option key={u.id} value={u.id}>{u.name || t('user.me')}</option>
+                  ))}
+                </select>
               </label>
             )}
             <div className="actions">

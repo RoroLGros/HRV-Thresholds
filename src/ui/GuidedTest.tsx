@@ -25,15 +25,16 @@ import { assess, emptyHealth, emptyReadiness, type HealthAnswers, type Readiness
 import { buzz, say, setVoice, unlockVoice } from '../record/cues'
 import { useRecording } from '../record/useRecording'
 import { missedBeatTimes } from '../record/timing'
-import { analyseBeats, dataProgress, type DataProgress } from '../core'
+import { analyseBeats, dataProgress, progressIssue, type DataProgress, type ProgressIssue } from '../core'
 import { isWakeLockSupported } from '../record/wakeLock'
-import type { Session, TestInfo } from '../record/storage'
+import { listSessions, type Session, type TestInfo } from '../record/storage'
+import { kindOf, latestCalibration, type Calibration } from '../record/calibration'
+import { currentUserId, ownerOf, profileKey } from '../record/users'
 import { LangContext, useT, type Lang, type MessageKey } from '../i18n'
 import { DoneView, LiveBox, LiveSwitch, Stats } from './recordParts'
 import { formatTime, LIVE_PREF, SPEED_UNIT_KEY, UNIT_LABEL, useUnits } from './format'
 import { SpeedUnitSelect } from './SpeedUnitSelect'
 
-const PROFILE_KEY = 'hrv-seuils.profile'
 const VOICE_KEY = 'hrv-seuils.voice'
 const QAAP_URL: Record<Lang, string> = {
   fr: 'https://eparmedx.com/wp-content/uploads/2024/01/QAAP-Plus-Jan-2024-1.pdf',
@@ -57,7 +58,7 @@ const emptyForm: ProfileForm = { modality: 'treadmill', birthYear: '', weight: '
 
 function loadForm(): ProfileForm {
   try {
-    return { ...emptyForm, ...JSON.parse(localStorage.getItem(PROFILE_KEY) ?? '{}') }
+    return { ...emptyForm, ...JSON.parse(localStorage.getItem(profileKey(currentUserId())) ?? '{}') }
   } catch {
     return emptyForm
   }
@@ -100,13 +101,30 @@ export function GuidedTest({ onAnalyse, onBack }: { onAnalyse: (s: Session) => v
   const lang = useContext(LangContext)
   const r = useRecording(showLive)
 
-  const profile = toProfile(form)
+  // What this person's last test says, to adapt this one.
+  const [calibration, setCalibration] = useState<Calibration | null>(null)
+  const [useLast, setUseLast] = useState(true)
+  const kind = kindOf(form.modality)
+  const choosing = step === 'profile'
+  useEffect(() => {
+    if (!choosing) return
+    let stale = false
+    void listSessions().then(
+      (all) => !stale && setCalibration(kind && latestCalibration(all.filter((s) => s.finished && ownerOf(s) === currentUserId()), kind)),
+      () => !stale && setCalibration(null),
+    )
+    return () => {
+      stale = true
+    }
+  }, [kind, choosing])
+
+  const profile: Profile = { ...toProfile(form), testAnchor: kind && useLast ? calibration?.anchor : undefined }
   const [year] = useState(() => new Date().getFullYear())
   const age = profile.birthYear ? year - profile.birthYear : undefined
   const { blockers, cautions } = assess(health, ready, age)
 
   function toProtocol() {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(form))
+    localStorage.setItem(profileKey(currentUserId()), JSON.stringify(form))
     const suggested = suggestProtocol(profile)
     const onTreadmill = profile.modality === 'treadmill' || profile.modality === 'walk'
     const mph = onTreadmill && localStorage.getItem(SPEED_UNIT_KEY) === 'mph'
@@ -135,7 +153,8 @@ export function GuidedTest({ onAnalyse, onBack }: { onAnalyse: (s: Session) => v
         onAnalyse={onAnalyse}
         onNew={() => {
           r.setPhase('idle')
-          setStep('protocol')
+          // Back to the start: the test just done can adapt the next one.
+          setStep('profile')
         }}
       />
     )
@@ -154,7 +173,7 @@ export function GuidedTest({ onAnalyse, onBack }: { onAnalyse: (s: Session) => v
         ))}
       </ol>
 
-      {step === 'profile' && <ProfileStep form={form} setForm={setForm} onNext={() => setStep('health')} />}
+      {step === 'profile' && <ProfileStep form={form} setForm={setForm} calibration={kind && calibration} useLast={useLast} setUseLast={setUseLast} onNext={() => setStep('health')} />}
       {step === 'health' && <HealthStep health={health} setHealth={setHealth} onNext={() => setStep('ready')} />}
       {step === 'ready' && <ReadyStep ready={ready} setReady={setReady} onNext={toProtocol} />}
       {step === 'protocol' && (
@@ -177,14 +196,25 @@ export function GuidedTest({ onAnalyse, onBack }: { onAnalyse: (s: Session) => v
 
 // ── Step 1: profile ─────────────────────────────────────────────
 
-function ProfileStep({ form, setForm, onNext }: { form: ProfileForm; setForm: (f: ProfileForm) => void; onNext: () => void }) {
+function ProfileStep(props: {
+  form: ProfileForm
+  setForm: (f: ProfileForm) => void
+  calibration: Calibration | null
+  useLast: boolean
+  setUseLast: (on: boolean) => void
+  onNext: () => void
+}) {
+  const { form, setForm, calibration, useLast, setUseLast, onNext } = props
   const t = useT()
+  const u = useUnits()
+  const lang = useContext(LangContext)
+  const calibrated = !!calibration && useLast
   const set = (k: keyof ProfileForm) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
-  const runner = form.modality === 'treadmill' || form.modality === 'outdoor'
+  const runner = (form.modality === 'treadmill' || form.modality === 'outdoor') && !calibrated
   const p = toProfile(form)
   const badTime = (s: string) => s.trim() !== '' && parseDuration(s) === undefined
   const missing =
-    (runner && !p.time5k && !p.time10k && !p.runAbility) || (form.modality === 'bike' && !p.ftp && (!p.weightKg || !p.level))
+    (runner && !p.time5k && !p.time10k && !p.runAbility) || (form.modality === 'bike' && !calibrated && !p.ftp && (!p.weightKg || !p.level))
 
   return (
     <section className="form">
@@ -203,6 +233,23 @@ function ProfileStep({ form, setForm, onNext }: { form: ProfileForm; setForm: (f
         {t('guided.birthYear')}
         <input inputMode="numeric" placeholder="1998" value={form.birthYear} onChange={set('birthYear')} />
       </label>
+
+      {calibration && (
+        <div className="note">
+          <label className="switch">
+            <input type="checkbox" checked={useLast} onChange={(e) => setUseLast(e.target.checked)} />
+            <span>
+              {t('guided.useLast')} ({new Intl.DateTimeFormat(lang === 'fr' ? 'fr-CA' : 'en-CA', { dateStyle: 'medium' }).format(calibration.at)})
+            </span>
+          </label>
+          <p className="hint">
+            {t(`calibration.${calibration.basis}`)}{' '}
+            {form.modality === 'bike'
+              ? `${u.n0.format(calibration.anchor)} W`
+              : u.speed(calibration.anchor, localStorage.getItem(SPEED_UNIT_KEY) === 'mph' && form.modality === 'treadmill' ? 'mph' : 'kmh')}
+          </p>
+        </div>
+      )}
 
       {runner && (
         <fieldset>
@@ -254,7 +301,7 @@ function ProfileStep({ form, setForm, onNext }: { form: ProfileForm; setForm: (f
         </>
       )}
 
-      {form.modality === 'bike' && (
+      {form.modality === 'bike' && !calibrated && (
         <>
           <label className="field">
             {t('guided.ftp')}
@@ -406,7 +453,7 @@ function ProtocolStep(props: {
   return (
     <section className="form">
       <h2>{t(`modality.${p.modality}` as MessageKey)}</h2>
-      <p className="hint">{t('protocol.suggestion')}</p>
+      <p className="hint">{t(props.profile.testAnchor ? 'protocol.fromTest' : 'protocol.suggestion')}</p>
 
       {(p.modality === 'treadmill' || p.modality === 'walk') && (
         <SpeedUnitSelect label={t('protocol.speedUnit')} value={speedUnit} onChange={changeUnit} />
@@ -498,6 +545,7 @@ function GuidedRun(props: {
   const lastStage = useRef('')
   const warned = useRef('')
   const [progress, setProgress] = useState<DataProgress>({ hrvt1: false, hrvt2: false })
+  const [issue, setIssue] = useState<ProgressIssue | null>(null)
   const lastCheck = useRef(0)
 
   const stage = r.phase === 'recording' && !r.settling ? stageAt(p, r.elapsed) : null
@@ -523,14 +571,15 @@ function GuidedRun(props: {
     if (r.phase !== 'recording' || r.settling || !r.timed || r.now - lastCheck.current < 30000) return
     lastCheck.current = r.now
     const a = analyseBeats(r.timed.beats, {}, missedBeatTimes(r.timed.gaps))
-    const next = dataProgress(a.windows, a.thresholds)
+    const next = dataProgress(a.windows, a.thresholds, p.warmupSec)
+    setIssue(progressIssue(a.windows, a.thresholds))
     // Once covered, stays covered (a later noisy window should not take the message back).
     setProgress((prev) =>
       (next.hrvt1 && !prev.hrvt1) || (next.hrvt2 && !prev.hrvt2)
         ? { hrvt1: prev.hrvt1 || next.hrvt1, hrvt2: prev.hrvt2 || next.hrvt2 }
         : prev,
     )
-  }, [r.now, r.phase, r.settling, r.timed])
+  }, [r.now, r.phase, r.settling, r.timed, p.warmupSec])
 
   // Announce each new message once (voice + vibration).
   const enough = progress.hrvt2 ? 'run.enough2' : progress.hrvt1 ? (info.mode === 'submax' ? 'run.enough1Submax' : 'run.enough1Full') : null
@@ -543,8 +592,9 @@ function GuidedRun(props: {
   }, [enough, t, speechLang])
 
   function confirmStop(): boolean {
-    if (!progress.hrvt1) return window.confirm(t('run.confirmEarly1'))
-    if (info.mode === 'full' && !progress.hrvt2) return window.confirm(t('run.confirmEarly2'))
+    const why = issue ? `\n\n${t(`run.issue.${issue}`)}` : ''
+    if (!progress.hrvt1) return window.confirm(t('run.confirmEarly1') + why)
+    if (info.mode === 'full' && !progress.hrvt2) return window.confirm(t('run.confirmEarly2') + why)
     return window.confirm(t('record.confirmStop'))
   }
 
@@ -594,6 +644,7 @@ function GuidedRun(props: {
           <small>{t('run.enoughNote')}</small>
         </div>
       ) : null}
+      {issue && !progress.hrvt2 && <p className="note">⚠️ {t(`run.issue.${issue}`)}</p>}
       <Stats r={r} />
       <p className="hint">{t(info.mode === 'submax' ? 'run.rpeSubmax' : 'run.rpeFull')}</p>
 

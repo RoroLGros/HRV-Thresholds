@@ -22,9 +22,20 @@ export interface DataProgress {
 
 const MARGIN_SEC = 60
 const RECENT = 12 // windows = 1 min of window centres (5 s step)
-const DOUBTFUL: readonly ThresholdFlag[] = ['too_few_windows', 'starts_low', 'no_decline', 'poor_fit', 'manual_bounds']
+export const DOUBTFUL: readonly ThresholdFlag[] = ['too_few_windows', 'starts_low', 'no_decline', 'poor_fit', 'manual_bounds']
 
-export function dataProgress(windows: readonly WindowResult[], th: ThresholdResult): DataProgress {
+/** Why the app cannot judge yet, when the cause is the signal and not the effort. */
+export type ProgressIssue = 'noisy' | 'startsLow'
+
+export function progressIssue(windows: readonly WindowResult[], th: ThresholdResult): ProgressIssue | null {
+  const recent = windows.slice(-RECENT)
+  const usable = recent.filter((w) => Number.isFinite(w.alpha1) && w.artifactPct <= MAX_ARTIFACT_PCT)
+  if (recent.length === RECENT && usable.length < RECENT / 2) return 'noisy'
+  return th.flags.includes('starts_low') ? 'startsLow' : null
+}
+
+/** @param rampStart time (s) of the end of the warm-up: a crossing before it is noise. */
+export function dataProgress(windows: readonly WindowResult[], th: ThresholdResult, rampStart = 0): DataProgress {
   const none = { hrvt1: false, hrvt2: false }
   if (th.flags.some((f) => DOUBTFUL.includes(f)) || windows.length === 0) return none
 
@@ -36,7 +47,7 @@ export function dataProgress(windows: readonly WindowResult[], th: ThresholdResu
   const recentMean = mean(recent.map((w) => w.alpha1))
 
   const past = (t: number | undefined, alpha: number) =>
-    t !== undefined && Number.isFinite(t) && t <= lastT - MARGIN_SEC && recentMean < alpha
+    t !== undefined && Number.isFinite(t) && t >= rampStart && t <= lastT - MARGIN_SEC && recentMean < alpha
 
   const hrvt1 = past(th.hrvt1?.t, HRVT1_ALPHA)
   const hrvt2 =

@@ -48,5 +48,5 @@ export function useUnits() {
     [x.power !== undefined && `${n0.format(x.power)} W`, x.speed !== undefined && speed(x.speed, unit), x.grade !== undefined && `${n0.format(x.grade)} %`]
       .filter(Boolean)
       .join(' · ')
-  return { n1, n0, value, target }
+  return { n1, n0, value, target, speed }
 }

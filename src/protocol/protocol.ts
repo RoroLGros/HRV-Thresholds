@@ -28,6 +28,8 @@ export interface Profile {
   time10k?: number
   /** Used only when there is no 5k or 10k time. */
   runAbility?: RunAbility
+  /** Threshold-zone speed (km/h) or power (W) measured by this person's last test: wins over the rest. */
+  testAnchor?: number
   ftp?: number
   level?: Level
 }
@@ -101,8 +103,9 @@ export const paceOf = (kmh: number) => 3600 / kmh
  */
 const ABILITY_ANCHOR: Record<RunAbility, number> = { none: 6.5, breaks: 7.5, steady: 10, regular: 11.7, training: 12.5 }
 
-/** Expected threshold-zone speed for runners (km/h), from a 5k or 10k time, else from ability. */
+/** Expected threshold-zone speed for runners (km/h): last test, else 5k or 10k time, else ability. */
 export function runAnchor(p: Profile): number | undefined {
+  if (p.testAnchor) return p.testAnchor
   if (p.time5k) return (5 / (p.time5k / 3600)) * 0.92
   if (p.time10k) return (10 / (p.time10k / 3600)) * 0.97
   if (p.runAbility) return ABILITY_ANCHOR[p.runAbility]
@@ -123,12 +126,14 @@ export function suggestProtocol(p: Profile): Protocol | null {
       const anchor = runAnchor(p)
       if (!anchor) return null
       const start = round1(0.6 * anchor)
+      // The self-description is rough: a steeper ramp keeps the test short if it is too low.
+      const rough = !p.testAnchor && !p.time5k && !p.time10k
       return {
         modality: 'treadmill',
         warmupSec: 300,
         warmupTarget: round1(0.5 * anchor),
         start,
-        increment: clamp(round1((anchor - start) / 12), 0.3, 0.6),
+        increment: clamp(round1((anchor - start) / (rough ? 8 : 12)), 0.3, 0.6),
         stepSec: 60,
         grade: 1,
         anchor,
@@ -149,15 +154,16 @@ export function suggestProtocol(p: Profile): Protocol | null {
       }
     }
     case 'bike': {
-      if (p.ftp) {
+      const ftp = p.testAnchor ?? p.ftp
+      if (ftp) {
         return {
           modality: 'bike',
           warmupSec: 300,
-          warmupTarget: round5(0.4 * p.ftp),
-          start: round5(0.48 * p.ftp),
-          increment: p.ftp < BEGINNER_FTP ? clamp(Math.round(0.04 * p.ftp), 5, 15) : clamp(Math.round(0.04 * p.ftp), MIN_BIKE_SLOPE, 30),
+          warmupTarget: round5(0.4 * ftp),
+          start: round5(0.48 * ftp),
+          increment: ftp < BEGINNER_FTP ? clamp(Math.round(0.04 * ftp), 5, 15) : clamp(Math.round(0.04 * ftp), MIN_BIKE_SLOPE, 30),
           stepSec: 60,
-          anchor: p.ftp,
+          anchor: ftp,
         }
       }
       if (!p.weightKg || !p.level) return null

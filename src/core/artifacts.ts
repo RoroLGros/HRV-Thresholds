@@ -55,6 +55,22 @@ const C2 = 0.17
 const ALPHA = 5.2
 const WINDOW = 91
 const MEDFILT = 11
+/**
+ * OUR additions to the published method, for hard exercise:
+ * there, beats differ by only 1–3 ms, close to the strap's 1 ms resolution, so the adaptive
+ * threshold shrinks to almost nothing and flags normal beats.
+ */
+/** Smallest change (s) that can be an artifact. Real ones (missed, ectopic) are far larger. */
+const MIN_THRESHOLD = 0.01
+/**
+ * After correction, a group of beats still this far from the local median is dropped if it adds
+ * or loses time overall (strap contact lost). A misplaced beat is short then long: it balances.
+ */
+const RESIDUAL_SHARE = 0.08
+/** Time a group must add or lose to be dropped, as a share of one beat. */
+const LOST_TIME_SHARE = 0.25
+/** Only during exercise (median RR below this, ms): at rest, breathing alone can do it. */
+const RESIDUAL_MAX_RR = 500
 
 /** Builds beats with timestamps from raw RR intervals (ms). */
 export function toBeats(rr: readonly number[]): Beat[] {
@@ -109,7 +125,7 @@ function rollingQuantiles(x: ArrayLike<number>, w: number, qs: number[]): Float6
 
 function threshold(sig: ArrayLike<number>): Float64Array {
   const [q1, q3] = rollingQuantiles(Array.from(sig, Math.abs), WINDOW, [0.25, 0.75])
-  return q1.map((v, k) => ALPHA * ((q3[k] - v) / 2))
+  return q1.map((v, k) => Math.max(MIN_THRESHOLD, ALPHA * ((q3[k] - v) / 2)))
 }
 
 const nmax = (a: number, b: number) => (Number.isNaN(a) || Number.isNaN(b) ? NaN : Math.max(a, b))
@@ -315,5 +331,17 @@ export function correctArtifacts(raw: readonly Beat[]): CorrectionResult {
   for (let k = 1; k < fx.peaks.length; k++) {
     beats.push({ t: toTime(fx.peaks[k]), rr: fx.peaks[k] - fx.peaks[k - 1] })
   }
-  return { beats, artifactTimes, total }
+
+  // Garbled beats (strap losing contact) that the method moved but could not repair.
+  const [med] = rollingQuantiles(beats.map((b) => b.rr), MEDFILT, [0.5])
+  const share = beats.map((b, k) => (med[k] < RESIDUAL_MAX_RR ? b.rr / med[k] - 1 : 0))
+  const dropped = new Set<number>()
+  for (let k = 0; k < share.length; k++) {
+    let end = k
+    let lost = 0
+    while (end < share.length && Math.abs(share[end]) > RESIDUAL_SHARE) lost += share[end++]
+    if (Math.abs(lost) > LOST_TIME_SHARE) for (let j = k; j < end; j++) dropped.add(j)
+    if (end > k) k = end
+  }
+  return { beats: beats.filter((_, k) => !dropped.has(k)), artifactTimes, total }
 }

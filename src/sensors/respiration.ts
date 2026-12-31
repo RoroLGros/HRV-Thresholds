@@ -85,7 +85,7 @@ function spectrum(s: Signal, from: number, to: number, freqs: readonly number[])
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
 const argmax = (xs: readonly number[]) => xs.reduce((best, v, i) => (v > xs[best] ? i : best), 0)
 
-const STEP_FREQS = Array.from({ length: 81 }, (_, i) => 60 + 2 * i) // 60–220 per min
+const STEP_FREQS = Array.from({ length: 101 }, (_, i) => 20 + 2 * i) // 20–220 per min
 
 /** Steps per minute from the shaking of the chest, or null when still or on a bike. */
 export function cadenceOf(fast: readonly Signal[], from: number, to: number): number | null {
@@ -99,15 +99,19 @@ export function cadenceOf(fast: readonly Signal[], from: number, to: number): nu
     spectrum(p, from, to, STEP_FREQS).forEach((v, i) => (power[i] += v))
   }
   if (Math.sqrt(energy) < 80) return null // mg: too still for steps
-  // Steps are 85–220/min; the slower peak at half that rate is left-right swaying.
-  const stepPower = power.map((v, i) => (STEP_FREQS[i] >= 85 ? v : 0))
+  // Steps are 60–220/min; the body also sways left-right at half that rate.
+  const stepPower = power.map((v, i) => (STEP_FREQS[i] >= 60 ? v : 0))
   const k = argmax(stepPower)
   const near = sum(stepPower.filter((_, i) => Math.abs(i - k) <= 2))
   if (near < 0.25 * sum(stepPower)) return null
-  // A strong peak below 110 while its double is also strong: that was the sway.
   const f = STEP_FREQS[k]
-  const twice = STEP_FREQS.indexOf(2 * f)
-  return f < 110 && twice > 0 && Math.max(...power.slice(twice - 2, twice + 3)) > 0.1 * power[k] ? 2 * f : f
+  /** Strongest power within ±4/min of a rate, compared with the main peak. */
+  const at = (g: number) => Math.max(0, ...power.filter((_, i) => Math.abs(STEP_FREQS[i] - g) <= 4)) / power[k]
+  // The main peak can be the steps, their sway (then nothing at half of it), or, when
+  // walking, the double of the steps (then the sway shows at a quarter of it).
+  if (f >= 120 && at(f / 4) > 0.1) return f / 2
+  if (f < 110 && at(2 * f) > 0.1 && at(f / 2) < 0.1) return 2 * f
+  return f
 }
 
 /** Where a rate f shows up when it is only seen once per heartbeat. */

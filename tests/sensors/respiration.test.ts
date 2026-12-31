@@ -5,8 +5,9 @@ import { breathingThreshold, respirationInput, respirationSeries } from '../../s
 import { aliasOf, respirationAt, type Respiration } from '../../src/sensors/respiration'
 import { SensorLog } from '../../src/sensors/sensorLog'
 
-/** Simulated strap. `breath` = size of the breathing signals (1 = normal, 0 = none). */
-function simulate({ sec = 40, hr = 180, cadence = 165, resp = 42, breath = 1, seed = 1 }) {
+/** Simulated strap. `breath` = size of the breathing signals (1 = normal, 0 = none).
+ *  `walk` = walking instead of running: strong sway, and a double of the step rate of that size (mg). */
+function simulate({ sec = 40, hr = 180, cadence = 165, resp = 42, breath = 1, walk = 0, seed = 1 }) {
   const r = rng(seed)
   const log = new SensorLog(0)
   const wave = (perMin: number, t: number) => Math.sin((2 * Math.PI * perMin * t) / 60)
@@ -21,7 +22,9 @@ function simulate({ sec = 40, hr = 180, cadence = 165, resp = 42, breath = 1, se
     const acc: number[] = []
     for (let i = 1; i <= 50; i++) {
       const t = end - 1 + i / 50
-      const steps = cadence ? 400 * wave(cadence, t) + 150 * wave(cadence / 2, t) : 0
+      const steps = walk
+        ? 150 * wave(cadence, t) + 90 * wave(cadence / 2, t) + walk * wave(2 * cadence, t)
+        : cadence ? 400 * wave(cadence, t) + 150 * wave(cadence / 2, t) : 0
       acc.push(steps + 15 * r.normal(), 0.5 * steps + breath * 20 * wave(resp, t) + 15 * r.normal(), 1000 + breath * 12 * wave(resp, t) + 15 * r.normal())
     }
     const ecg: number[] = []
@@ -53,6 +56,17 @@ describe('breathing rate', () => {
       expect(Math.abs(r.cadence! - cadence)).toBeLessThanOrEqual(3)
       expect(r.rate).not.toBeNull()
       expect(Math.abs(r.rate! - resp)).toBeLessThan(2)
+    }
+  })
+
+  it('does not take the sway of walking for breathing', () => {
+    // Steps at 94/min, sway at 47/min; the double of the steps is weaker, then stronger.
+    for (const [cadence, walk] of [[94, 90], [72, 170]]) {
+      const still = last({ hr: 104, cadence, walk, breath: 0 })
+      expect(Math.abs(still.cadence! - cadence)).toBeLessThanOrEqual(3)
+      expect(still.rate === null || Math.abs(still.rate - cadence / 2) > 4).toBe(true)
+      const r = last({ hr: 104, cadence, walk, resp: 14, breath: 3 })
+      expect(Math.abs(r.rate! - 14)).toBeLessThan(2)
     }
   })
 

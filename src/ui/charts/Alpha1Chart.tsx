@@ -38,6 +38,8 @@ interface Props {
 }
 
 const H = 260
+/** Room needed on the right of a marker for its label (3 digits). */
+const LABEL_W = 34
 const M = { top: 20, right: 14, bottom: 40, left: 44 }
 
 /** Measures the real width of the chart so text keeps its size (no SVG scaling). */
@@ -160,10 +162,16 @@ export function Alpha1Chart({ title, xLabel, points, formatX, fit, markers = [],
             </g>
           ))}
 
-          {markers.map((m) => (
+          {/* Markers outside the measured range (extrapolated) are not drawn; labels flip near the right edge. */}
+          {markers.filter((m) => sx(m.x) >= M.left && sx(m.x) <= W - M.right).map((m, i) => (
             <g key={m.label}>
               <line className="marker" x1={sx(m.x)} x2={sx(m.x)} y1={M.top} y2={H - M.bottom} />
-              <text className="marker-label" x={sx(m.x) + 4} y={M.top + 12}>
+              <text
+                className="marker-label"
+                x={sx(m.x) + (sx(m.x) + LABEL_W > W ? -4 : 4)}
+                y={M.top + 12 + 14 * i}
+                textAnchor={sx(m.x) + LABEL_W > W ? 'end' : 'start'}
+              >
                 {m.label}
               </text>
             </g>

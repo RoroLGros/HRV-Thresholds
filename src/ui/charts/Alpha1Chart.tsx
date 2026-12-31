@@ -1,4 +1,5 @@
 // Scatter chart of DFA-alpha1 against one x variable (heart rate or time).
+// Also used for the breathing rate (other axis label, no reference lines).
 //
 // Drawn in plain SVG (no chart library):
 //  - one dot per 2-min window: blue if used for the fit, gray otherwise
@@ -31,7 +32,9 @@ interface Props {
   fit?: { a: number; b: number; x0: number; x1: number } | null
   markers?: Marker[]
   shade?: { x0: number; x1: number } | null
-  refLabels: { hrvt1: string; hrvt2: string }
+  /** Without it: no reference lines. */
+  refLabels?: { hrvt1: string; hrvt2: string }
+  yLabel?: string
 }
 
 const H = 260
@@ -60,7 +63,7 @@ function niceTicks(min: number, max: number, count = 6): number[] {
   return out
 }
 
-export function Alpha1Chart({ title, xLabel, points, formatX, fit, markers = [], shade, refLabels }: Props) {
+export function Alpha1Chart({ title, xLabel, points, formatX, fit, markers = [], shade, refLabels, yLabel = 'DFA-α1' }: Props) {
   const [active, setActive] = useState<number | null>(null)
   const svgRef = useRef<SVGSVGElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
@@ -70,11 +73,11 @@ export function Alpha1Chart({ title, xLabel, points, formatX, fit, markers = [],
     const xs = points.map((p) => p.x)
     const xMin = Math.min(...xs)
     const xMax = Math.max(...xs)
-    const yMax = Math.max(1.4, ...points.map((p) => p.y))
+    const yMax = Math.max(refLabels ? 1.4 : 1, ...points.map((p) => p.y))
     const sx = (x: number) => M.left + ((x - xMin) / (xMax - xMin || 1)) * (W - M.left - M.right)
     const sy = (y: number) => M.top + (1 - y / yMax) * (H - M.top - M.bottom)
     return { sx, sy, xTicks: niceTicks(xMin, xMax, Math.max(3, Math.floor(W / 90))), yTicks: niceTicks(0, yMax, 5) }
-  }, [points, W])
+  }, [points, W, refLabels])
 
   const nearest = (clientX: number, clientY: number) => {
     const rect = svgRef.current!.getBoundingClientRect()
@@ -136,16 +139,19 @@ export function Alpha1Chart({ title, xLabel, points, formatX, fit, markers = [],
             {xLabel}
           </text>
           <text className="axis-label" x={12} y={M.top + (H - M.top - M.bottom) / 2} textAnchor="middle" transform={`rotate(-90 12 ${M.top + (H - M.top - M.bottom) / 2})`}>
-            DFA-α1
+            {yLabel}
           </text>
 
           {shade && <rect className="shade" x={sx(shade.x0)} width={Math.max(0, sx(shade.x1) - sx(shade.x0))} y={M.top} height={H - M.top - M.bottom} />}
 
           {/* reference lines */}
-          {[
-            [0.75, refLabels.hrvt1],
-            [0.5, refLabels.hrvt2],
-          ].map(([v, label]) => (
+          {(refLabels
+            ? [
+                [0.75, refLabels.hrvt1],
+                [0.5, refLabels.hrvt2],
+              ]
+            : []
+          ).map(([v, label]) => (
             <g key={label as string}>
               <line className="ref" x1={M.left} x2={W - M.right} y1={sy(v as number)} y2={sy(v as number)} />
               <text className="ref-label" x={M.left + 6} y={sy(v as number) - 5}>

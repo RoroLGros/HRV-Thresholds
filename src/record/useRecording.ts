@@ -7,9 +7,19 @@ import { liveAlpha1, HRVT1_ALPHA, HRVT2_ALPHA, type LiveValue } from '../core'
 import { Recorder } from './recorder'
 import { keepScreenOn } from './wakeLock'
 import { currentUserId } from './users'
+import { correctArtifacts } from '../core'
+import { respirationInput } from '../sensors/analyse'
+import { RESP_WINDOW_SEC, respirationAt } from '../sensors/respiration'
+import { SensorLog } from '../sensors/sensorLog'
+import { saveSensors } from '../sensors/sensorStorage'
 import { newSessionId, saveSession, stamp, type Session, type TestInfo } from './storage'
 
 export type Zone = 'below1' | 'between' | 'above2'
+/** Breathing measurement (ECG + accelerometer): on unless switched off. */
+const BREATHING_PREF = 'hrv-seuils.breathing'
+export const breathingOn = () => localStorage.getItem(BREATHING_PREF) !== '0'
+export const setBreathingOn = (on: boolean) => localStorage.setItem(BREATHING_PREF, on ? '1' : '0')
+
 const zoneOf = (a: number): Zone => (a >= HRVT1_ALPHA ? 'below1' : a >= HRVT2_ALPHA ? 'between' : 'above2')
 
 /** True while a recording is running (switching person would close it). */
@@ -24,6 +34,10 @@ export function useRecording(liveOn: boolean) {
   const [zone, setZone] = useState<Zone | null>(null)
   const [rec, setRec] = useState<Recorder | null>(null)
   const [session, setSession] = useState<Session | null>(null)
+  const [log, setLog] = useState<SensorLog | null>(null)
+  /** Last breathing rates (null = not clear), newest last. */
+  const [breaths, setBreaths] = useState<(number | null)[]>([])
+  const lastBreathAt = useRef(0)
   const cleanup = useRef<(() => void) | null>(null)
   const lastLiveAt = useRef(0)
   const pendingZone = useRef<{ zone: Zone; count: number } | null>(null)
@@ -64,6 +78,17 @@ export function useRecording(liveOn: boolean) {
     pendingZone.current = null
     lastLiveAt.current = 0
 
+    const sensors = breathingOn() ? new SensorLog(r.startedAt) : null
+    setLog(sensors)
+    setBreaths([])
+    lastBreathAt.current = 0
+    const unsubscribeSensors = h10.onSensor((frame, at, accHz) => sensors?.add(frame, at, accHz))
+    if (sensors) h10.startSensors()
+    const storeSensors = () => {
+      if (sensors && !sensors.empty) void saveSensors(sensors.data(s.id)).catch(() => undefined)
+    }
+    const sensorSave = setInterval(storeSensors, 60000)
+
     const unsubscribe = h10.onBeats((rr, at) => r.add(rr, at))
     const releaseScreen = keepScreenOn()
     const tick = setInterval(() => setNow(Date.now()), 250)
@@ -72,6 +97,10 @@ export function useRecording(liveOn: boolean) {
     cleanup.current = () => {
       active = false
       unsubscribe()
+      unsubscribeSensors()
+      clearInterval(sensorSave)
+      if (sensors) h10.stopSensors()
+      storeSensors()
       releaseScreen()
       clearInterval(tick)
       clearInterval(autosave)
@@ -107,6 +136,19 @@ export function useRecording(liveOn: boolean) {
     if (pendingZone.current.count >= 2 || zone === null) setZone(z)
   }, [now, phase, liveOn, lastBeat, timed, zone])
 
+  // Breathing every 5 s, on the last 30 s.
+  useEffect(() => {
+    if (phase !== 'recording' || !log || log.empty || !lastBeat || now - lastBreathAt.current < 5000) return
+    lastBreathAt.current = now
+    const recent = log.since((lastBeat.t - RESP_WINDOW_SEC - 5) * 1000)
+    const beats = correctArtifacts(timed!.beats.filter((b) => b.t > lastBeat.t - RESP_WINDOW_SEC - 30)).beats
+    const { rate } = respirationAt(respirationInput(recent, beats), lastBeat.t)
+    setBreaths((prev) => [...prev.slice(-4), rate])
+  }, [now, phase, log, lastBeat, timed])
+  // Shown when at least 3 of the last 5 values are clear (their median).
+  const clear = breaths.filter((b) => b !== null).sort((a, b) => a - b)
+  const breathing = clear.length >= 3 ? clear[clear.length >> 1] : null
+
   const settling = rec?.settling(now) ?? false
   const elapsed = rec && !settling ? (now - rec.startedAt) / 1000 : 0
 
@@ -124,6 +166,8 @@ export function useRecording(liveOn: boolean) {
     elapsed,
     lost: timed?.gaps.reduce((n, g) => n + g.missedBeats, 0) ?? 0,
     live,
+    /** Breaths per minute; null = not clear yet, undefined = not measured. */
+    breathing: log && ble.sensors !== 'unavailable' ? breathing : undefined,
     zone,
     start,
     stop,

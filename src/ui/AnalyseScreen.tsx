@@ -11,6 +11,7 @@ import { rampTargetAt, type SpeedUnit } from '../protocol/protocol'
 import { LangContext, useT, type MessageKey } from '../i18n'
 import { Alpha1Chart, type ChartPoint } from './charts/Alpha1Chart'
 import { FLAG_MESSAGES, loadAnalyseUnit, saveAnalyseUnit, UNIT_LABEL, useUnits } from './format'
+import { BreathingSection } from './BreathingSection'
 import { SpeedUnitSelect } from './SpeedUnitSelect'
 
 interface Loaded {
@@ -236,6 +237,11 @@ export function AnalyseScreen({ session }: { session?: Session | null }) {
                   {bounds && <button onClick={() => setBounds(null)}>{t('analyse.auto')}</button>}
                 </fieldset>
               )}
+
+              {session && loaded.test?.protocol && (
+                <BreathingSection session={session} windows={windows} hrvt2={th.flags.includes('hrvt2_extrapolated') ? null : th.hrvt2} />
+              )}
+              {session && !loaded.test && <BreathingSection session={session} windows={windows} hrvt2={null} />}
 
               <details>
                 <summary>{t('analyse.table')}</summary>

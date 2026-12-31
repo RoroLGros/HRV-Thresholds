@@ -1,7 +1,7 @@
 // Pieces shared by the free recording and the guided test screens.
 
-import { useContext, type ReactNode } from 'react'
-import type { useRecording, Zone } from '../record/useRecording'
+import { useContext, useState, type ReactNode } from 'react'
+import { breathingOn, setBreathingOn, type useRecording, type Zone } from '../record/useRecording'
 import type { Session } from '../record/storage'
 import { formatTime } from './format'
 import { LangContext, useT, type MessageKey } from '../i18n'
@@ -13,11 +13,17 @@ const ZONE_TEXT: Record<Zone, MessageKey> = { below1: 'record.zoneBelow1', betwe
 export function Stats({ r }: { r: Rec }) {
   const t = useT()
   return (
-    <div className="stats">
+    <div className={r.breathing === undefined ? 'stats' : 'stats stats-4'}>
       <div>
         <span className="stat-value">{r.ble.hr ?? '—'}</span>
         <span className="stat-label">bpm</span>
       </div>
+      {r.breathing !== undefined && (
+        <div>
+          <span className="stat-value">{r.breathing === null ? '—' : Math.round(r.breathing)}</span>
+          <span className="stat-label">{t('resp.perMin')}</span>
+        </div>
+      )}
       <div>
         <span className="stat-value">{r.timed?.beats.length ?? 0}</span>
         <span className="stat-label">{t('record.beats')}</span>
@@ -37,6 +43,28 @@ export function LiveSwitch({ on, onChange }: { on: boolean; onChange: (on: boole
       <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
       {t('record.liveOption')}
     </label>
+  )
+}
+
+/** Shown before the start: the sensors cannot be added in the middle of a recording. */
+export function BreathingSwitch() {
+  const t = useT()
+  const [on, setOn] = useState(breathingOn)
+  return (
+    <div>
+      <label className="switch">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => {
+            setBreathingOn(e.target.checked)
+            setOn(e.target.checked)
+          }}
+        />
+        {t('resp.option')}
+      </label>
+      <small className="hint">{t('resp.optionHint')}</small>
+    </div>
   )
 }
 

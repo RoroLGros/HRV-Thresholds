@@ -5,6 +5,7 @@
 import type { Packet } from './timing'
 import type { Protocol } from '../protocol/protocol'
 import type { Caution } from '../protocol/screening'
+import { deleteSensors } from '../sensors/sensorStorage'
 
 /** Guided test settings, kept with the recording. */
 export interface TestInfo {
@@ -51,7 +52,8 @@ async function run<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => I
 
 export const saveSession = (s: Session) => run('readwrite', (st) => st.put(s)).then(() => undefined)
 export const getSession = (id: string) => run<Session | undefined>('readonly', (st) => st.get(id))
-export const deleteSession = (id: string) => run('readwrite', (st) => st.delete(id)).then(() => undefined)
+export const deleteSession = (id: string) =>
+  run('readwrite', (st) => st.delete(id)).then(() => deleteSensors(id).catch(() => undefined))
 export const listSessions = () =>
   run<Session[]>('readonly', (st) => st.getAll()).then((all) => all.sort((a, b) => b.startedAt - a.startedAt))
 

@@ -6,7 +6,7 @@ import { useRecording } from '../record/useRecording'
 import { isWakeLockSupported } from '../record/wakeLock'
 import type { Session } from '../record/storage'
 import { useT } from '../i18n'
-import { DoneView, LiveBox, LiveSwitch, Stats } from './recordParts'
+import { BreathingSwitch, DoneView, LiveBox, LiveSwitch, Stats } from './recordParts'
 import { formatTime, LIVE_PREF } from './format'
 
 export function RecordScreen({ onAnalyse, onBack }: { onAnalyse: (s: Session) => void; onBack: () => void }) {
@@ -33,6 +33,7 @@ export function RecordScreen({ onAnalyse, onBack }: { onAnalyse: (s: Session) =>
           <p className="hint">{t('test.freeHint')}</p>
           {!r.connected && <p className="note">⚠️ {t('record.connectFirst')}</p>}
           <LiveSwitch on={showLive} onChange={toggleLive} />
+          <BreathingSwitch />
           <button className="primary big" disabled={!r.connected} onClick={() => r.start(t('record.sessionName'))}>
             {t('record.start')}
           </button>

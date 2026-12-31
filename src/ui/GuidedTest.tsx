@@ -31,7 +31,7 @@ import { listSessions, type Session, type TestInfo } from '../record/storage'
 import { kindOf, latestCalibration, type Calibration } from '../record/calibration'
 import { currentUserId, ownerOf, profileKey } from '../record/users'
 import { LangContext, useT, type Lang, type MessageKey } from '../i18n'
-import { DoneView, LiveBox, LiveSwitch, Stats } from './recordParts'
+import { BreathingSwitch, DoneView, LiveBox, LiveSwitch, Stats } from './recordParts'
 import { formatTime, LIVE_PREF, SPEED_UNIT_KEY, UNIT_LABEL, useUnits } from './format'
 import { SpeedUnitSelect } from './SpeedUnitSelect'
 
@@ -514,6 +514,7 @@ function ProtocolStep(props: {
         <p>{t('safety.stopList')}</p>
       </details>
 
+      <BreathingSwitch />
       {!connected && <p className="note">⚠️ {t('record.connectFirst')}</p>}
       <button className="primary big" disabled={!connected || props.blockers.length > 0} onClick={props.onStart}>
         {t('guided.start')}

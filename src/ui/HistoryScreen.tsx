@@ -6,6 +6,7 @@ import { rrToText, timeBeats } from '../record/timing'
 import { MAX_COMPARED } from '../record/compare'
 import { ownerOf, type User } from '../record/users'
 import { useT } from '../i18n'
+import { getSensors, sensorIds } from '../sensors/sensorStorage'
 import { CompareView } from './CompareView'
 
 const formatTime = (s: number) => {
@@ -19,14 +20,25 @@ export function HistoryScreen({ userId, users, onAnalyse }: { userId: string; us
   const [message, setMessage] = useState<{ id: string; text: string } | null>(null)
 
   const [picked, setPicked] = useState<string[]>([])
+  const [withSensors, setWithSensors] = useState<string[]>([])
   const [comparing, setComparing] = useState(false)
   const chosen = useMemo(() => (sessions ?? []).filter((s) => picked.includes(s.id)), [sessions, picked])
 
   const refresh = () => listSessions().then((all) => setSessions(all.filter((s) => ownerOf(s) === userId)), () => setSessions([]))
   useEffect(() => {
     void refresh()
+    void sensorIds().then(setWithSensors, () => undefined)
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- the parent remounts this screen for each person
   }, [])
+
+  // Everything needed to check the breathing method: beats with arrival times, protocol, raw sensors.
+  async function exportSensors(s: Session) {
+    const d = await getSensors(s.id)
+    if (!d) return
+    const stream = (x: typeof d.ecg) => ({ frames: x.frames, values: Array.from(x.values) })
+    const all = { version: 1, startedAt: s.startedAt, protocol: s.test?.protocol, packets: s.packets, accHz: d.accHz, ecg: stream(d.ecg), acc: stream(d.acc) }
+    await exportFile(`capteurs_${stamp(s.startedAt)}.txt`, JSON.stringify(all))
+  }
 
   if (sessions === null) return null
   if (sessions.length === 0) return <p>{t('history.empty')}</p>
@@ -88,6 +100,7 @@ export function HistoryScreen({ userId, users, onAnalyse }: { userId: string; us
               <button onClick={() => void exportFile(`rr_${stamp(s.startedAt)}.txt`, rrToText(timeBeats(s.packets).beats))}>
                 {t('history.download')}
               </button>
+              {withSensors.includes(s.id) && <button onClick={() => void exportSensors(s)}>{t('resp.export')}</button>}
               <button
                 onClick={async () => {
                   const ok = await copyText(rrToText(timeBeats(s.packets).beats))
